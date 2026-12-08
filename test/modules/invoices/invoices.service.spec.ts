@@ -17,6 +17,8 @@ import {
 } from '@/modules/invoices/invoices.service'
 import { NfseRejectedError, NfseUnavailableError } from '@/modules/nfse/errors'
 import { NFSE_GATEWAY } from '@/modules/nfse/nfse-gateway'
+import tables from '@/modules/tax-codes/data/tax-tables.json'
+import { TaxCodesService } from '@/modules/tax-codes/tax-codes.service'
 import { PrismaService } from '@/prisma/prisma.service'
 import { createPrismaMock } from '../../helpers/prisma-mock'
 
@@ -56,6 +58,7 @@ const pendingRow = {
   descricao: 'Serviço',
   valor: '150.00',
   codigoTributacao: '01.01.01',
+  codigoNbs: null,
   chaveAcesso: null,
   numeroNfse: null,
   xmlDps: null,
@@ -108,6 +111,7 @@ describe('InvoicesService', () => {
         { provide: CustomersService, useValue: customers },
         { provide: AuditService, useValue: audit },
         { provide: NFSE_GATEWAY, useValue: gateway },
+        { provide: TaxCodesService, useValue: new TaxCodesService(tables) },
         {
           provide: ConfigService,
           useValue: {
@@ -159,6 +163,57 @@ describe('InvoicesService', () => {
       expect(result.chaveAcesso).toBe(emitResult.chaveAcesso)
       expect(result).not.toHaveProperty('xmlDps')
       expect(result).not.toHaveProperty('xmlNfse')
+    })
+
+    it('guarda a NBS na nota e manda para o DPS', async () => {
+      prisma.invoice.create.mockResolvedValue({
+        ...pendingRow,
+        codigoNbs: '1.1502.10.00',
+      })
+      gateway.emit.mockResolvedValue(emitResult)
+      prisma.invoice.update.mockResolvedValue({ ...pendingRow, status: 'ISSUED' })
+
+      await service.emit(userId, { ...dto, codigoNbs: '1.1502.10.00' })
+
+      expect(prisma.invoice.create.mock.calls[0][0].data.codigoNbs).toBe(
+        '1.1502.10.00'
+      )
+      expect(gateway.emit.mock.calls[0][0].servico.codigoNbs).toBe('1.1502.10.00')
+    })
+
+    it('recusa código de tributação fora da lista oficial sem criar a nota', async () => {
+      const error = await service
+        .emit(userId, { ...dto, codigoTributacao: '01.01.99' })
+        .catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException)
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+        { details: { code: 'TAX_CODE_NOT_FOUND' } }
+      )
+      expect(prisma.invoice.create).not.toHaveBeenCalled()
+    })
+
+    it('sem certificado, o erro de certificado vem antes do código inválido', async () => {
+      const missing = new UnprocessableEntityException({
+        message: 'Company has no certificate',
+        details: { code: 'CERTIFICATE_MISSING' },
+      })
+      companies.getCompanyWithCertificate.mockRejectedValue(missing)
+
+      await expect(
+        service.emit(userId, { ...dto, codigoTributacao: '01.01.99' })
+      ).rejects.toBe(missing)
+    })
+
+    it('recusa NBS fora da tabela oficial sem criar a nota', async () => {
+      const error = await service
+        .emit(userId, { ...dto, codigoNbs: '1.9999.99.99' })
+        .catch((e: unknown) => e)
+
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+        { details: { code: 'NBS_CODE_NOT_FOUND' } }
+      )
+      expect(prisma.invoice.create).not.toHaveBeenCalled()
     })
 
     it('starts at dpsNumero 1 when the company has no invoices', async () => {

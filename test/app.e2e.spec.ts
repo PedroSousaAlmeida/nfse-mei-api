@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
+import { ThrottlerStorage } from '@nestjs/throttler'
 import { SignJWT, generateKeyPair, type CryptoKey } from 'jose'
 import request from 'supertest'
 import { configureApp } from '@/app.setup'
@@ -8,6 +9,7 @@ import { JWKS } from '@/modules/auth/jwks.provider'
 import { DAS_CLOCK } from '@/modules/das/das.service'
 import { LOOKUP_FETCH, type FetchFn } from '@/modules/lookup/brasil-api.client'
 import { PrismaService } from '@/prisma/prisma.service'
+import { ResettableThrottlerStorage } from './helpers/resettable-throttler-storage'
 import { createTestPfx } from './helpers/test-certificate'
 
 const E2E_DB = process.env.E2E_DATABASE_URL
@@ -72,9 +74,12 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
   let privateKey: CryptoKey
   let publicKey: CryptoKey
   let companyId: string | undefined
+  const throttlerStorage = new ResettableThrottlerStorage()
   const cnpj = '11222333000181'
   // CNPJ alfanumérico (IN RFB 2.229/2024) da empresa do cenário próprio
   const cnpjAlfa = 'AB1CD234EF5610'
+  // Empresa do cenário dos códigos de tributação e NBS
+  const cnpjNbs = '11222333000262'
 
   const tokenFor = (sub: string) =>
     new SignJWT({ typ: 'Bearer', realm_access: { roles: ['user'] } })
@@ -100,6 +105,8 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     // which must only happen after the env above is set (and never when the suite is skipped).
     const { AppModule } = await import('@/app.module')
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ThrottlerStorage)
+      .useValue(throttlerStorage)
       .overrideProvider(JWKS)
       .useValue(async () => publicKey)
       .overrideProvider(LOOKUP_FETCH)
@@ -117,13 +124,16 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     await cleanupCompanyRows()
   })
 
+  // Cada teste começa com o limite de requisições zerado (ver o helper).
+  beforeEach(() => throttlerStorage.reset())
+
   afterAll(async () => {
     await cleanupCompanyRows()
     await app.close()
   })
 
   async function cleanupCompanyRows() {
-    for (const doc of [cnpj, cnpjAlfa]) {
+    for (const doc of [cnpj, cnpjAlfa, cnpjNbs]) {
       const stale = await prisma.company.findUnique({ where: { cnpj: doc } })
       const id = (doc === cnpj ? companyId : undefined) ?? stale?.id
       if (id) await prisma.auditLog.deleteMany({ where: { companyId: id } })
@@ -433,6 +443,120 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
     expect(lookupCalls.at(-1)).toEndWith('/cnpj/v1/12ABC34501DE35')
   })
 
+  it('tabelas oficiais: busca de códigos e NBS, sugestões e NBS na emissão', async () => {
+    const auth = {
+      Authorization: `Bearer ${await tokenFor(`e2e-nbs-${Date.now()}`)}`,
+    }
+    const server = app.getHttpServer()
+
+    // Liberado antes de cadastrar a empresa (só lê dado público).
+    const servicos = await request(server)
+      .get('/api/v0/tax-codes/services')
+      .query({ search: 'desenvolvimento de sistemas' })
+      .set(auth)
+    expect(servicos.status).toBe(200)
+    expect(servicos.body[0]).toMatchObject({
+      codigo: '01.01.01',
+      grupo: 'Serviços de Informática e congêneres.',
+    })
+
+    const porCodigo = await request(server)
+      .get('/api/v0/tax-codes/services?search=17.01&limit=1')
+      .set(auth)
+    expect(porCodigo.body).toHaveLength(1)
+    expect(porCodigo.body[0].codigo).toStartWith('17.01')
+
+    const limiteRuim = await request(server)
+      .get('/api/v0/tax-codes/services?limit=500')
+      .set(auth)
+    expect(limiteRuim.status).toBe(400)
+
+    const detalhe = await request(server)
+      .get('/api/v0/tax-codes/services/01.01.01')
+      .set(auth)
+    expect(detalhe.status).toBe(200)
+    expect(detalhe.body.nbsSugeridas.length).toBeGreaterThan(0)
+    const nbs = detalhe.body.nbsSugeridas[0].codigo as string
+    expect(nbs).toMatch(/^\d\.\d{4}\.\d{2}\.\d{2}$/)
+
+    const inexistente = await request(server)
+      .get('/api/v0/tax-codes/services/01.01.99')
+      .set(auth)
+    expect(inexistente.status).toBe(404)
+    expect(inexistente.body.details).toEqual({ code: 'TAX_CODE_NOT_FOUND' })
+
+    const buscaNbs = await request(server)
+      .get('/api/v0/tax-codes/nbs')
+      .query({ search: nbs })
+      .set(auth)
+    expect(buscaNbs.status).toBe(200)
+    expect(buscaNbs.body[0].codigo).toBe(nbs)
+
+    const empresa = await request(server)
+      .post('/api/v0/companies')
+      .set(auth)
+      .send({ cnpj: cnpjNbs, razaoSocial: 'NBS MEI', codigoMunicipio: '3550308' })
+    expect(empresa.status).toBe(201)
+    const { pfx, password } = createTestPfx()
+    await request(server)
+      .put('/api/v0/companies/me/certificate')
+      .set(auth)
+      .field('password', password)
+      .attach('file', pfx, 'cert.pfx')
+
+    const base = {
+      tomadorDocumento: '12345678909',
+      tomadorNome: 'Cliente',
+      descricao: 'Desenvolvimento de sistema',
+      valor: 10,
+      codigoTributacao: '01.01.01',
+    }
+
+    const codigoForaDaLista = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send({ ...base, codigoTributacao: '01.01.99' })
+    expect(codigoForaDaLista.status).toBe(422)
+    expect(codigoForaDaLista.body.details).toEqual({
+      code: 'TAX_CODE_NOT_FOUND',
+    })
+
+    const nbsForaDaLista = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send({ ...base, codigoNbs: '1.9999.99.99' })
+    expect(nbsForaDaLista.status).toBe(422)
+    expect(nbsForaDaLista.body.details).toEqual({ code: 'NBS_CODE_NOT_FOUND' })
+
+    const nbsMalFormada = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send({ ...base, codigoNbs: '1.1502' })
+    expect(nbsMalFormada.status).toBe(400)
+
+    // Sem máscara também vale; a nota guarda com a máscara oficial.
+    const nota = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send({ ...base, codigoNbs: nbs.replace(/\D/g, '') })
+    expect(nota.status).toBe(201)
+    expect(nota.body).toMatchObject({ status: 'ISSUED', codigoNbs: nbs })
+
+    const xml = await request(server)
+      .get(`/api/v0/invoices/${nota.body.id}/xml`)
+      .set(auth)
+    expect(xml.text).toContain(
+      `<cTribNac>010101</cTribNac><cNBS>${nbs.replace(/\D/g, '')}</cNBS><xDescServ>`
+    )
+
+    const semNbs = await request(server)
+      .post('/api/v0/invoices')
+      .set(auth)
+      .send(base)
+    expect(semNbs.status).toBe(201)
+    expect(semNbs.body.codigoNbs).toBeNull()
+  })
+
   it('happy path: create company → upload certificate → emit → list → xml → cancel', async () => {
     const userId = `e2e-${Date.now()}`
     const auth = { Authorization: `Bearer ${await tokenFor(userId)}` }
@@ -469,6 +593,12 @@ describe.skipIf(!E2E_DB)('API e2e (fake gateway, real Postgres)', () => {
       codigoTributacao: '01.01.01',
     })
     expect(noCert.status).toBe(422)
+    // Código estável: o front distingue certificado de rejeição do fisco.
+    expect(noCert.body).toMatchObject({
+      message: 'Company has no certificate',
+      details: { code: 'CERTIFICATE_MISSING' },
+    })
+    expect(noCert.body.details.reason).toBeUndefined()
 
     const { pfx, password } = createTestPfx()
     const uploaded = await request(server)

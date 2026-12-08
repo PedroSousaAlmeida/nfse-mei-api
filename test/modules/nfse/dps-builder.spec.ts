@@ -51,6 +51,39 @@ describe('buildDpsXml', () => {
     expect(xml).toContain('<dCompet>2026-09-11</dCompet>')
   })
 
+  it('em produção põe o cNBS depois do xDescServ (ordem do XSD v1.01 de produção)', () => {
+    const { xml } = buildDpsXml({
+      ...dps,
+      ambiente: 'producao',
+      servico: { ...dps.servico, codigoNbs: '1.1502.10.00' },
+    })
+    expect(xml).toContain(
+      '<cServ><cTribNac>010101</cTribNac><xDescServ>Consultoria &lt;TI&gt;</xDescServ><cNBS>115021000</cNBS></cServ>'
+    )
+  })
+
+  it('põe o cNBS só com dígitos entre cTribNac e xDescServ em homologação (ordem da produção restrita)', () => {
+    const { xml } = buildDpsXml({
+      ...dps,
+      servico: { ...dps.servico, codigoNbs: '1.1502.10.00' },
+    })
+    expect(xml).toContain(
+      '<cServ><cTribNac>010101</cTribNac><cNBS>115021000</cNBS><xDescServ>'
+    )
+  })
+
+  it('omite o cNBS quando a nota não tem NBS', () => {
+    const { xml } = buildDpsXml(dps)
+    expect(xml).not.toContain('<cNBS>')
+    expect(xml).toContain('<cServ><cTribNac>010101</cTribNac><xDescServ>')
+  })
+
+  it('recusa NBS que não tem 9 dígitos', () => {
+    expect(() =>
+      buildDpsXml({ ...dps, servico: { ...dps.servico, codigoNbs: '1.1502.10' } })
+    ).toThrow('servico.codigoNbs (stripped) must have exactly 9 digits')
+  })
+
   it('uses <CNPJ> for a 14-digit tomador and omits <IM> when absent', () => {
     const { xml } = buildDpsXml({
       ...dps,

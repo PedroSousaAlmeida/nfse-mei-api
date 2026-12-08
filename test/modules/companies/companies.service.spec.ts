@@ -197,6 +197,37 @@ describe('CompaniesService', () => {
         service.getCompanyWithCertificate(userId)
       ).rejects.toBeInstanceOf(UnprocessableEntityException)
     })
+
+    it('sem certificado, o 422 traz details.code CERTIFICATE_MISSING', async () => {
+      prisma.company.findUnique.mockResolvedValue(baseCompany)
+      const error = await service
+        .getCompanyWithCertificate(userId)
+        .catch((e: UnprocessableEntityException) => e)
+      expect(error).toBeInstanceOf(UnprocessableEntityException)
+      expect((error as UnprocessableEntityException).getResponse()).toEqual({
+        message: 'Company has no certificate',
+        details: { code: 'CERTIFICATE_MISSING' },
+      })
+    })
+
+    it('certificado vencido: o 422 traz CERTIFICATE_EXPIRED com expiredAt', async () => {
+      prisma.company.findUnique.mockResolvedValue({
+        ...baseCompany,
+        certificatePfx: Buffer.from('x'),
+        certificatePass: 'enc:p',
+        certificateExpiry: new Date('2020-01-01T00:00:00.000Z'),
+      })
+      const error = await service
+        .getCompanyWithCertificate(userId)
+        .catch((e: UnprocessableEntityException) => e)
+      expect((error as UnprocessableEntityException).getResponse()).toEqual({
+        message: 'Company certificate is expired',
+        details: {
+          code: 'CERTIFICATE_EXPIRED',
+          expiredAt: '2020-01-01T00:00:00.000Z',
+        },
+      })
+    })
   })
 
   describe('trial', () => {

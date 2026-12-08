@@ -25,6 +25,13 @@ export class InvoiceResponseModel {
   valor: string
   @ApiProperty({ example: '01.01.01' }) codigoTributacao: string
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '1.1502.10.00',
+    description: 'NBS (cNBS) informada na emissão',
+  })
+  codigoNbs: string | null
+  @ApiProperty({
     nullable: true,
     example: '35503082...',
     description:

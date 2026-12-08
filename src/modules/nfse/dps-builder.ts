@@ -78,6 +78,8 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
   }
   const cTribNac = dps.servico.codigoTributacao.replace(/\D/g, '')
   assertDigits(cTribNac, 'servico.codigoTributacao (stripped)', 6)
+  const cNBS = dps.servico.codigoNbs?.replace(/\D/g, '') || null
+  if (cNBS) assertDigits(cNBS, 'servico.codigoNbs (stripped)', 9)
   if (!/^\d+\.\d{2}$/.test(dps.servico.valor)) {
     throw new Error(
       'servico.valor must match format "XXX.XX" (two decimal places)'
@@ -92,6 +94,7 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
     dps.serie.padStart(5, '0') +
     String(dps.numero).padStart(15, '0')
 
+  const nbsBeforeDescription = dps.ambiente !== 'producao'
   const dhEmi = formatDateTimeBr(dps.dataEmissao)
   const tomadorTag = CPF_FORMAT.test(dps.tomador.documento) ? 'CPF' : 'CNPJ'
 
@@ -120,7 +123,13 @@ export function buildDpsXml(dps: DpsData): { id: string; xml: string } {
     `<locPrest><cLocPrestacao>${escapeXml(dps.prestador.codigoMunicipio)}</cLocPrestacao></locPrest>` +
     '<cServ>' +
     tag('cTribNac', cTribNac) +
+    // A posição do cNBS muda entre os XSDs. Produção restrita (24/11/2026):
+    // cTribNac, cTribMun, cNBS, cIntContrib, xDescServ. Produção (v1.01):
+    // cTribNac, cTribMun, xDescServ, cNBS. Quando o esquema novo chegar à
+    // produção, as duas passam a usar a ordem da restrita.
+    (nbsBeforeDescription ? tag('cNBS', cNBS) : '') +
     tag('xDescServ', dps.servico.descricao) +
+    (nbsBeforeDescription ? '' : tag('cNBS', cNBS)) +
     '</cServ>' +
     '</serv>' +
     '<valores>' +

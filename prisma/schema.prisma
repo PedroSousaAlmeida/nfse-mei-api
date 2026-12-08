@@ -73,6 +73,7 @@ model Invoice {
   descricao        String
   valor            Decimal       @db.Decimal(12, 2)
   codigoTributacao String
+  codigoNbs        String?
   chaveAcesso      String?       @unique
   numeroNfse       String?
   xmlDps           String?

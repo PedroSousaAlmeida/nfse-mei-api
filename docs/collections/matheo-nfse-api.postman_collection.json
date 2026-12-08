@@ -377,7 +377,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tomadorDocumento\": \"12345678909\",\n  \"tomadorNome\": \"Cliente Exemplo\",\n  \"tomadorEmail\": \"cliente@exemplo.com\",\n  \"descricao\": \"Consultoria em tecnologia da informacao\",\n  \"valor\": 150.00,\n  \"codigoTributacao\": \"01.01.01\",\n  \"saveCustomer\": true\n}"
+              "raw": "{\n  \"tomadorDocumento\": \"12345678909\",\n  \"tomadorNome\": \"Cliente Exemplo\",\n  \"tomadorEmail\": \"cliente@exemplo.com\",\n  \"descricao\": \"Consultoria em tecnologia da informacao\",\n  \"valor\": 150.0,\n  \"codigoTributacao\": \"01.01.01\",\n  \"saveCustomer\": true,\n  \"codigoNbs\": \"1.1502.10.00\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/invoices",
@@ -748,6 +748,82 @@
               ]
             },
             "description": "Feriados nacionais do ano (BrasilAPI), { ano, feriados: [{ data, nome, tipo }] }. Usados no calculo do vencimento do DAS (alertas DAS_DUE_SOON/DAS_DUE_TODAY). 400 ano fora de 1900-2199; 503 BrasilAPI fora."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Tax codes",
+      "item": [
+        {
+          "name": "GET /tax-codes/services — buscar código de tributação",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tax-codes/services?search=desenvolvimento de sistemas&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tax-codes",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "desenvolvimento de sistemas"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Busca na lista de serviços nacional (Anexo B). search com palavras procura na descrição e no grupo, sem acento; só dígitos e pontos procura pelo começo do código. limit 1-50 (padrão 20). Devolve [{ codigo NN.NN.NN, descricao, grupo }]. Liberado sem empresa e com trial vencido."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tax-codes/services/:codigo — serviço e NBS sugeridas",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tax-codes/services/01.01.01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tax-codes",
+                "services",
+                "01.01.01"
+              ]
+            },
+            "description": "Devolve o serviço e as nbsSugeridas do Anexo VIII (só sugestão, não bloqueia a emissão). 404 TAX_CODE_NOT_FOUND se o código não está na lista oficial."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tax-codes/nbs — buscar NBS",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tax-codes/nbs?search=aplicativos personalizados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tax-codes",
+                "nbs"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "aplicativos personalizados"
+                }
+              ]
+            },
+            "description": "Busca na NBS v2.0 (folhas de 9 dígitos). Devolve [{ codigo N.NNNN.NN.NN, descricao }]; o codigo vai no codigoNbs do POST /invoices."
           },
           "response": []
         }

@@ -82,4 +82,20 @@ export class CreateInvoiceDto {
     message: 'codigoTributacao must look like 01.01.01',
   })
   codigoTributacao: string
+
+  @ApiPropertyOptional({
+    example: '1.1502.10.00',
+    description:
+      'NBS (cNBS), com ou sem máscara. Opcional; precisa existir na NBS v2.0. As sugestões para o código de tributação vêm de GET /tax-codes/services/{codigo}.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ?
+      value.trim().replace(/^(\d)(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3.$4')
+    : value
+  )
+  @Matches(/^\d\.\d{4}\.\d{2}\.\d{2}$/, {
+    message: 'codigoNbs must look like 1.1502.10.00 (or 9 digits)',
+  })
+  codigoNbs?: string
 }

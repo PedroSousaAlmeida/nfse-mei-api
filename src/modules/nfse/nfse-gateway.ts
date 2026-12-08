@@ -15,7 +15,13 @@ export interface DpsData {
     codigoMunicipio: string
   }
   tomador: { documento: string; nome: string; email?: string | null }
-  servico: { codigoTributacao: string; descricao: string; valor: string }
+  servico: {
+    codigoTributacao: string
+    /** NBS (N.NNNN.NN.NN ou 9 dígitos); opcional no esquema. */
+    codigoNbs?: string | null
+    descricao: string
+    valor: string
+  }
 }
 
 export interface EmitResult {

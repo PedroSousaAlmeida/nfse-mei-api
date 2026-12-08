@@ -1111,7 +1111,7 @@
             }
           },
           "422": {
-            "description": "Sem certificado / vencido, ou nota rejeitada pelo fisco (details.code, details.reason; nota salva como REJECTED)",
+            "description": "Sem certificado (details.code CERTIFICATE_MISSING), certificado vencido (CERTIFICATE_EXPIRED + details.expiredAt), ou nota rejeitada pelo fisco (details.invoiceId, details.code do fisco, details.reason; nota salva como REJECTED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1761,6 +1761,298 @@
         "summary": "Cancela uma nota ISSUED (motivo 15–255 chars)",
         "tags": [
           "invoices"
+        ]
+      }
+    },
+    "/api/v0/tax-codes/services": {
+      "get": {
+        "operationId": "TaxCodesController_services",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Palavras da descrição (sem ligar para acento) ou o começo do código, com ou sem pontos. Vazio lista do começo.",
+            "schema": {
+              "example": "desenvolvimento de sistemas",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxServiceModel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Busca na lista de serviços nacional (código de tributação, cTribNac)",
+        "tags": [
+          "tax-codes"
+        ]
+      }
+    },
+    "/api/v0/tax-codes/services/{codigo}": {
+      "get": {
+        "operationId": "TaxCodesController_service",
+        "parameters": [
+          {
+            "name": "codigo",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxServiceDetailModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Código fora da lista oficial (details.code TAX_CODE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Um código de tributação e as NBS sugeridas para ele",
+        "tags": [
+          "tax-codes"
+        ]
+      }
+    },
+    "/api/v0/tax-codes/nbs": {
+      "get": {
+        "operationId": "TaxCodesController_nbs",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Palavras da descrição (sem ligar para acento) ou o começo do código, com ou sem pontos. Vazio lista do começo.",
+            "schema": {
+              "example": "desenvolvimento de sistemas",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NbsModel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Busca na NBS v2.0 (cNBS, 9 dígitos)",
+        "tags": [
+          "tax-codes"
         ]
       }
     },
@@ -2866,6 +3158,11 @@
             "type": "string",
             "example": "01.01.01",
             "description": "Código nacional de tributação (NN.NN.NN)"
+          },
+          "codigoNbs": {
+            "type": "string",
+            "example": "1.1502.10.00",
+            "description": "NBS (cNBS), com ou sem máscara. Opcional; precisa existir na NBS v2.0. As sugestões para o código de tributação vêm de GET /tax-codes/services/{codigo}."
           }
         },
         "required": [
@@ -2934,6 +3231,12 @@
             "type": "string",
             "example": "01.01.01"
           },
+          "codigoNbs": {
+            "type": "string",
+            "nullable": true,
+            "example": "1.1502.10.00",
+            "description": "NBS (cNBS) informada na emissão"
+          },
           "chaveAcesso": {
             "type": "string",
             "nullable": true,
@@ -2981,6 +3284,7 @@
           "descricao",
           "valor",
           "codigoTributacao",
+          "codigoNbs",
           "chaveAcesso",
           "numeroNfse",
           "rejectionReason",
@@ -3090,6 +3394,82 @@
         },
         "required": [
           "motivo"
+        ]
+      },
+      "TaxServiceModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "01.01.01",
+            "description": "cTribNac (NN.NN.NN)"
+          },
+          "descricao": {
+            "type": "string",
+            "example": "Análise e desenvolvimento de sistemas."
+          },
+          "grupo": {
+            "type": "string",
+            "nullable": true,
+            "example": "Serviços de Informática e congêneres.",
+            "description": "Item da LC 116 a que o serviço pertence"
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao",
+          "grupo"
+        ]
+      },
+      "NbsModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "1.1502.10.00",
+            "description": "cNBS (N.NNNN.NN.NN)"
+          },
+          "descricao": {
+            "type": "string",
+            "example": "Serviços de projeto, desenvolvimento e instalação de aplicativos e programas não personalizados (não customizados)"
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao"
+        ]
+      },
+      "TaxServiceDetailModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "01.01.01",
+            "description": "cTribNac (NN.NN.NN)"
+          },
+          "descricao": {
+            "type": "string",
+            "example": "Análise e desenvolvimento de sistemas."
+          },
+          "grupo": {
+            "type": "string",
+            "nullable": true,
+            "example": "Serviços de Informática e congêneres.",
+            "description": "Item da LC 116 a que o serviço pertence"
+          },
+          "nbsSugeridas": {
+            "description": "NBS sugeridas pelo Anexo VIII para o subitem. Só sugestão: a emissão aceita qualquer NBS da tabela oficial.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NbsModel"
+            }
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao",
+          "grupo",
+          "nbsSugeridas"
         ]
       },
       "AlertModel": {

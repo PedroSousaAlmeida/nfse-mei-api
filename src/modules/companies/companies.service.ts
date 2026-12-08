@@ -145,13 +145,23 @@ export class CompaniesService {
   ): Promise<{ company: Company; certificate: LoadedCertificate }> {
     const company = await this.findEntity(userId)
     if (!company.certificatePfx || !company.certificatePass) {
-      throw new UnprocessableEntityException('Company has no certificate')
+      // details.code estável (<RECURSO>_<MOTIVO>): o front distingue de rejeição do fisco.
+      throw new UnprocessableEntityException({
+        message: 'Company has no certificate',
+        details: { code: 'CERTIFICATE_MISSING' },
+      })
     }
     if (
       company.certificateExpiry &&
       company.certificateExpiry.getTime() < Date.now()
     ) {
-      throw new UnprocessableEntityException('Company certificate is expired')
+      throw new UnprocessableEntityException({
+        message: 'Company certificate is expired',
+        details: {
+          code: 'CERTIFICATE_EXPIRED',
+          expiredAt: company.certificateExpiry.toISOString(),
+        },
+      })
     }
     const pfx = this.vault.decrypt(Buffer.from(company.certificatePfx))
     const password = this.vault.decryptString(company.certificatePass)

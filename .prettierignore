@@ -4,3 +4,4 @@ bun.lock
 docs/openapi.json
 docs/collections/
 prisma/migrations/
+src/modules/tax-codes/data/

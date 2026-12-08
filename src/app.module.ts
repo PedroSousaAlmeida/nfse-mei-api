@@ -16,6 +16,7 @@ import { TrialGuard } from './modules/companies/trial.guard'
 import { CustomersModule } from './modules/customers/customers.module'
 import { HealthModule } from './modules/health/health.module'
 import { InvoicesModule } from './modules/invoices/invoices.module'
+import { TaxCodesModule } from './modules/tax-codes/tax-codes.module'
 import { PrismaModule } from './prisma/prisma.module'
 
 @Module({
@@ -32,6 +33,7 @@ import { PrismaModule } from './prisma/prisma.module'
     InvoicesModule,
     AlertsModule,
     LookupModule,
+    TaxCodesModule,
   ],
   providers: [
     // throttle first so unauthenticated floods are rate-limited before JWKS work

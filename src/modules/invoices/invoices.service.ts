@@ -16,6 +16,7 @@ import { AuditService } from '../audit/audit.service'
 import { CompaniesService } from '../companies/companies.service'
 import { CustomersService } from '../customers/customers.service'
 import { NfseRejectedError, NfseUnavailableError } from '../nfse/errors'
+import { TaxCodesService } from '../tax-codes/tax-codes.service'
 import {
   NFSE_GATEWAY,
   type DpsData,
@@ -71,6 +72,7 @@ export class InvoicesService {
     private readonly customers: CustomersService,
     private readonly audit: AuditService,
     @Inject(NFSE_GATEWAY) private readonly gateway: NfseGateway,
+    private readonly taxCodes: TaxCodesService,
     config: ConfigService<Env, true>
   ) {
     this.ambiente =
@@ -81,8 +83,10 @@ export class InvoicesService {
   }
 
   async emit(userId: string, dto: CreateInvoiceDto): Promise<InvoiceResponse> {
+    // Sem empresa ou certificado, esse erro vem primeiro: é o que o front trata no onboarding.
     const { company, certificate } =
       await this.companies.getCompanyWithCertificate(userId)
+    this.taxCodes.assertValid(dto.codigoTributacao, dto.codigoNbs)
     const tomador = await this.resolveTomador(userId, company.id, dto)
     const valor = dto.valor.toFixed(2)
 
@@ -106,6 +110,7 @@ export class InvoicesService {
             descricao: dto.descricao,
             valor,
             codigoTributacao: dto.codigoTributacao,
+            codigoNbs: dto.codigoNbs ?? null,
           },
         })
       })
@@ -135,6 +140,7 @@ export class InvoicesService {
       },
       servico: {
         codigoTributacao: invoice.codigoTributacao,
+        codigoNbs: invoice.codigoNbs,
         descricao: invoice.descricao,
         valor,
       },

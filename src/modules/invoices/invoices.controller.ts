@@ -53,7 +53,7 @@ export class InvoicesController {
   @ApiUnprocessableEntityResponse({
     type: ErrorResponse,
     description:
-      'Sem certificado / vencido, ou nota rejeitada pelo fisco (details.code, details.reason; nota salva como REJECTED)',
+      'Sem certificado (details.code CERTIFICATE_MISSING), certificado vencido (CERTIFICATE_EXPIRED + details.expiredAt), ou nota rejeitada pelo fisco (details.invoiceId, details.code do fisco, details.reason; nota salva como REJECTED)',
   })
   @ApiBadGatewayResponse({
     type: ErrorResponse,

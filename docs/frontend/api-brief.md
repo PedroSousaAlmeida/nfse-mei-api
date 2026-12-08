@@ -53,18 +53,18 @@ Um MEI (microempreendedor) cadastra sua empresa e o certificado digital uma vez,
 }
 ```
 
-| Código | Quando                                                                                                                                        | O que a UI faz                                                                         |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 400    | corpo inválido (`message: "Validation failed"`, `details: ["cnpj must be a valid CNPJ", "documento must be a valid CPF or CNPJ", ...]`)       | mostrar erros por campo (as mensagens citam o nome do campo)                           |
-| 401    | sem token / token inválido ou expirado                                                                                                        | renovar token pelo SDK ou mandar pro login                                             |
-| 404    | empresa ainda não cadastrada (`GET /companies/me`) ou nota não encontrada                                                                     | onboarding / lista vazia                                                               |
-| 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente | mensagem direta                                                                        |
-| 422    | certificado ausente/vencido/inválido; **nota rejeitada pelo fisco** (`details.code`, `details.reason`)                                        | destacar o motivo; oferecer corrigir e reemitir                                        |
-| 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                          | tela de planos                                                                         |
-| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj` e `/lookup/feriados`, 30/min em `/lookup/cep`)              | aguardar                                                                               |
-| 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                 | avisar "tente de novo em instantes"; a nota aparece na lista como pendente             |
-| 503    | Keycloak/JWKS inacessível; em `/lookup/*`, BrasilAPI fora do ar ou lenta                                                                      | tela de erro genérica; em `/lookup/*`, **não** bloqueie: libere o preenchimento manual |
-| 500    | erro interno                                                                                                                                  | tela de erro genérica                                                                  |
+| Código | Quando                                                                                                                                                                                                                 | O que a UI faz                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 400    | corpo inválido (`message: "Validation failed"`, `details: ["cnpj must be a valid CNPJ", "documento must be a valid CPF or CNPJ", ...]`)                                                                                | mostrar erros por campo (as mensagens citam o nome do campo)                           |
+| 401    | sem token / token inválido ou expirado                                                                                                                                                                                 | renovar token pelo SDK ou mandar pro login                                             |
+| 404    | empresa ainda não cadastrada (`GET /companies/me`) ou nota não encontrada                                                                                                                                              | onboarding / lista vazia                                                               |
+| 409    | já existe empresa para o usuário; CNPJ já usado; documento de cliente já cadastrado; cancelar nota que não está `ISSUED`; emissão concorrente                                                                          | mensagem direta                                                                        |
+| 422    | certificado ausente (`details.code: "CERTIFICATE_MISSING"`) ou vencido (`"CERTIFICATE_EXPIRED"` + `details.expiredAt`); **nota rejeitada pelo fisco** (`details.invoiceId`, `details.code` do fisco, `details.reason`) | destacar o motivo; oferecer corrigir e reemitir                                        |
+| 402    | trial de 30 dias vencido, em rota bloqueada (`details.trialEndsAt`) — ver seção 5.1 para quais rotas                                                                                                                   | tela de planos                                                                         |
+| 429    | limite de requisições (60/min geral, 10/min para emitir, 20/min em `/lookup/cnpj` e `/lookup/feriados`, 30/min em `/lookup/cep`)                                                                                       | aguardar                                                                               |
+| 502    | API Nacional fora do ar — nota fica `PENDING`                                                                                                                                                                          | avisar "tente de novo em instantes"; a nota aparece na lista como pendente             |
+| 503    | Keycloak/JWKS inacessível; em `/lookup/*`, BrasilAPI fora do ar ou lenta                                                                                                                                               | tela de erro genérica; em `/lookup/*`, **não** bloqueie: libere o preenchimento manual |
+| 500    | erro interno                                                                                                                                                                                                           | tela de erro genérica                                                                  |
 
 Paginação: `?page=1&limit=20` → `{ "data": [...], "page": 1, "limit": 20, "total": 37 }`.
 
@@ -135,11 +135,12 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
   "saveCustomer": true, // opcional — só com tomadorDocumento/tomadorNome
   "descricao": "Consultoria em TI", // 1–2000
   "valor": 150.0, // > 0, até 2 casas, máx 9.999.999.999,99
-  "codigoTributacao": "01.01.01" // código nacional de tributação (formato NN.NN.NN)
+  "codigoTributacao": "01.01.01", // código nacional de tributação (NN.NN.NN); precisa existir na lista oficial (seção 4.8)
+  "codigoNbs": "1.1502.10.00" // opcional — NBS, com ou sem máscara; precisa existir na NBS v2.0 (seção 4.8)
 }
 ```
 
-→ 201 `Invoice` com `status: "ISSUED"` · 400 `customerId` e `tomador*` juntos ou nenhum dos dois · 402 trial vencido (ver seção 5) · 422 rejeitada (`details.code`, `details.reason`; a nota fica salva como `REJECTED`) · 422 sem certificado · 502 fisco fora (nota fica `PENDING`) · 409 emissão concorrente (repetir).
+→ 201 `Invoice` com `status: "ISSUED"` · 400 `customerId` e `tomador*` juntos ou nenhum dos dois · 402 trial vencido (ver seção 5) · 422 rejeitada (`details.code`, `details.reason`; a nota fica salva como `REJECTED`) · 422 sem certificado (`details.code: "CERTIFICATE_MISSING"`) ou vencido (`"CERTIFICATE_EXPIRED"`, `details.expiredAt`); sem `details.reason`, então não confunda com rejeição do fisco · o mesmo vale para o cancelamento e o PDF · 422 `details.code` `TAX_CODE_NOT_FOUND` (código de tributação fora da lista oficial) ou `NBS_CODE_NOT_FOUND` (NBS fora da tabela), sem criar a nota; o erro de certificado vem antes · 502 fisco fora (nota fica `PENDING`) · 409 emissão concorrente (repetir).
 
 **`GET /invoices?status=&search=&from=&to=&page=&limit=`** → lista paginada, mais recentes primeiro. `status` ∈ `PENDING | ISSUED | REJECTED | CANCELLED`; `search` casa com o nome do tomador (contém, sem case), o início do documento ou o número exato da NFS-e; `from`/`to` (ISO date-time) filtram pela data de emissão — para "mês de setembro" mande `from=2026-09-01T03:00:00Z&to=2026-10-01T02:59:59Z` (fuso -03:00).
 
@@ -185,6 +186,7 @@ O tomador (cliente) é identificado de uma destas duas formas — **exatamente u
   "descricao": "Consultoria em TI",
   "valor": "150.00",
   "codigoTributacao": "01.01.01",
+  "codigoNbs": "1.1502.10.00", // null quando a nota foi emitida sem NBS
   "chaveAcesso": "35503082...50 caracteres (0-9/A-Z)",
   "numeroNfse": "7",
   "rejectionReason": null,
@@ -316,6 +318,18 @@ A API consulta a BrasilAPI por você (não chame a BrasilAPI direto do front). T
 
 **`GET /lookup/municipios?uf=SP`** → `{ uf, municipios: [{ codigo, nome }] }`, para o seletor de município (o `codigo` vai direto no `codigoMunicipio`). `400` UF inválida, `503` fora do ar. Cacheável no front: a lista quase nunca muda.
 
+### 4.8 Códigos de tributação e NBS (tabelas oficiais)
+
+Tabelas oficiais do Portal da NFS-e, versionadas no repo da API: a **lista de serviços nacional** e a **NBS v2.0** (Anexo B v1.01, 22/01/2026) e a **correlação item da LC 116 × NBS** (Anexo VIII v1.02.00, 26/10/2026). Use no autocomplete da tela "Nova nota". Liberadas sem empresa e com trial vencido.
+
+**`GET /tax-codes/services?search=&limit=`** → `[{ codigo, descricao, grupo }]`. `search` com palavras busca na descrição e no `grupo` (item da LC 116), sem ligar para acento e maiúscula, exigindo todas as palavras; `search` só com dígitos e pontos busca pelo começo do código (`17.01` ou `1701`). Sem `search`, lista do começo. `limit` de 1 a 50 (padrão 20). `codigo` no formato `NN.NN.NN`, que vai direto no `codigoTributacao`.
+
+**`GET /tax-codes/services/:codigo`** → `{ codigo, descricao, grupo, nbsSugeridas: [{ codigo, descricao }] }`. `404` com `details.code` `TAX_CODE_NOT_FOUND` se o código não está na lista. As `nbsSugeridas` vêm do Anexo VIII e são **só sugestão**: o portal diz que a correlação é "norteadora". Mostre as sugeridas primeiro, mas deixe buscar qualquer outra.
+
+**`GET /tax-codes/nbs?search=&limit=`** → `[{ codigo, descricao }]`, mesmas regras de busca. `codigo` no formato `N.NNNN.NN.NN`, que vai direto no `codigoNbs`.
+
+Fluxo sugerido: o usuário escolhe o serviço → o front chama `/tax-codes/services/:codigo` → oferece as `nbsSugeridas` (ou a busca livre em `/tax-codes/nbs`). A NBS é opcional na emissão.
+
 ## 5. Registro, onboarding e o "gate" por estado
 
 O Keycloak só sabe **quem** a pessoa é. Quem ela é **como MEI** (CNPJ, município, certificado) o app pergunta uma única vez, na tela de onboarding ("complete seu cadastro"). O front decide qual tela mostrar olhando o **estado** devolvido pela API — não existe permissão especial no Keycloak.
@@ -344,6 +358,7 @@ Regras:
 | `GET /customers`, `GET /customers/:id`                                            | `POST /customers`, `PATCH /customers/:id`, `DELETE /customers/:id`           |
 | `GET /audit-logs`, `GET /alerts`, `GET /health` (público)                         | —                                                                            |
 | `GET /lookup/*` (cnpj, cep, municipios, feriados)                                 | —                                                                            |
+| `GET /tax-codes/*` (services, nbs)                                                | —                                                                            |
 
 Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emitiu, nem sem poder atualizar seus próprios dados ou trocar o certificado — só não consegue **criar coisas novas** (nota, cliente) nem **alterar/excluir clientes** até assinar um plano.
 
@@ -352,7 +367,7 @@ Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emit
 1. **Landing → Login/Cadastro** (Keycloak hospeda a tela; o front só redireciona).
 2. **Onboarding** (primeiro acesso, `GET /companies/me` = 404): passo 1 dados da empresa (`POST /companies`); passo 2 certificado (`PUT .../certificate`, arrastar `.pfx` + senha) com opção "fazer depois".
 3. **Dashboard**: total emitido no mês, últimas notas, alerta de certificado (ausente / vence em X dias), atalho "Nova nota".
-4. **Nova nota**: formulário dos 6 campos acima; ao enviar mostra loading ("enviando ao fisco…"), depois sucesso (número, chave, botões PDF/XML) ou o erro 422 com motivo.
+4. **Nova nota**: formulário dos campos acima, com autocomplete do código de tributação e da NBS (seção 4.8); ao enviar mostra loading ("enviando ao fisco…"), depois sucesso (número, chave, botões PDF/XML) ou o erro 422 com motivo.
 5. **Lista de notas**: filtro por status, paginação, ações por linha.
 6. **Detalhe da nota**: todos os campos + botões PDF/XML/cancelar (cancelar pede o motivo, mín. 15 caracteres).
 7. **Empresa**: editar dados, trocar certificado.
@@ -372,6 +387,8 @@ Ou seja: a empresa nunca fica "presa" sem conseguir ver ou baixar o que já emit
 - **v0.6.0** — consultas públicas via BrasilAPI (seção 4.7): `GET /lookup/cnpj` preenche o onboarding e o tomador (com avisos de MEI/situação que não bloqueiam), `GET /lookup/cep` e `GET /lookup/municipios` para o seletor de município com código IBGE.
 - **v0.7.0** — lembrete do DAS-MEI em `GET /alerts` (`DAS_DUE_SOON` nos 5 dias antes, `DAS_DUE_TODAY` no dia; seção 4.5), com o vencimento ajustado para dia útil pelos feriados nacionais, e `GET /lookup/feriados?ano=` (seção 4.7).
 - **v0.8.0** — **CNPJ alfanumérico** (IN RFB 2.229/2024) em empresa, cliente, tomador da nota e `/lookup/cnpj`: guardado e devolvido em maiúsculas sem máscara, busca por documento sem diferenciar maiúsculas (seção 3). A chave de acesso pode ter letras quando o emitente tem CNPJ alfanumérico.
+
+- **Em `dev` (entra na próxima release)** — códigos de tributação e NBS das tabelas oficiais (seção 4.8): `GET /tax-codes/services`, `GET /tax-codes/services/:codigo` com as NBS sugeridas e `GET /tax-codes/nbs`. Na emissão, `codigoTributacao` passa a precisar existir na lista oficial (antes qualquer `NN.NN.NN` passava) e entra o `codigoNbs` opcional, devolvido também no `Invoice`. Novos 422: `TAX_CODE_NOT_FOUND` e `NBS_CODE_NOT_FOUND`.
 
 ## 9. Próximas features (deixar espaço na UI)
 

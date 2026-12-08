@@ -24,7 +24,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "version:check": "bun run scripts/version-check.ts",
-    "openapi:export": "bun run scripts/export-openapi.ts"
+    "openapi:export": "bun run scripts/export-openapi.ts",
+    "tax-tables": "bun run scripts/tax-tables.ts",
+    "tax-tables:update": "bun run scripts/tax-tables-update.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
@@ -66,6 +68,7 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "effect": "^3.22.5"
+    "effect": "^3.22.5",
+    "cross-spawn": "^7.1.2"
   }
 }
