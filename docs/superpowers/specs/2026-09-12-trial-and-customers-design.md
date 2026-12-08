@@ -11,16 +11,16 @@
 
 ## 2. Decisões
 
-| Tema | Decisão |
-|---|---|
-| Onde vive o trial | No nosso banco (`Company`), não no Logto. Começa no `POST /companies`, não no registro do Logto |
-| O que o trial bloqueia | Só `POST /invoices` → `402 Payment Required`. Consultar, baixar, cancelar e editar empresa continuam |
-| Plano | enum `Plan { TRIAL, ACTIVE }`; `ACTIVE` nunca expira. Sem endpoint para mudar plano nesta versão |
-| Módulo de tomadores | `src/modules/customers/` (nome em inglês; campos fiscais em português). Escopo sempre pela empresa do JWT |
-| Nota × cliente | A nota guarda **cópia** dos dados do tomador (como hoje). Mudar o cliente depois não altera notas emitidas. A nota referencia o cliente por `customerId` opcional, só para rastreio |
-| Emissão | `POST /invoices` aceita `customerId` **ou** os campos `tomador*` (exatamente um dos dois). Com `tomador*` + `saveCustomer: true`, o cliente é criado (ou reaproveitado se o documento já existir) |
-| Versão | `0.2.0` (minor: funcionalidade nova compatível — os campos `tomador*` continuam aceitos) |
-| Padrões | Mesmos do MVP: NestJS controller/service/module/dto, Prisma, specs em `test/` espelhando `src/`, `bun test`, commits convencionais |
+| Tema                   | Decisão                                                                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Onde vive o trial      | No nosso banco (`Company`), não no Logto. Começa no `POST /companies`, não no registro do Logto                                                                                                   |
+| O que o trial bloqueia | Só `POST /invoices` → `402 Payment Required`. Consultar, baixar, cancelar e editar empresa continuam                                                                                              |
+| Plano                  | enum `Plan { TRIAL, ACTIVE }`; `ACTIVE` nunca expira. Sem endpoint para mudar plano nesta versão                                                                                                  |
+| Módulo de tomadores    | `src/modules/customers/` (nome em inglês; campos fiscais em português). Escopo sempre pela empresa do JWT                                                                                         |
+| Nota × cliente         | A nota guarda **cópia** dos dados do tomador (como hoje). Mudar o cliente depois não altera notas emitidas. A nota referencia o cliente por `customerId` opcional, só para rastreio               |
+| Emissão                | `POST /invoices` aceita `customerId` **ou** os campos `tomador*` (exatamente um dos dois). Com `tomador*` + `saveCustomer: true`, o cliente é criado (ou reaproveitado se o documento já existir) |
+| Versão                 | `0.2.0` (minor: funcionalidade nova compatível — os campos `tomador*` continuam aceitos)                                                                                                          |
+| Padrões                | Mesmos do MVP: NestJS controller/service/module/dto, Prisma, specs em `test/` espelhando `src/`, `bun test`, commits convencionais                                                                |
 
 ## 3. Modelo de dados (Prisma — diff)
 
@@ -74,13 +74,13 @@ Migration: `trialEndsAt` é `NOT NULL`; para linhas existentes a migration preen
 
 ### Endpoints (todos sob `/api/v0`, JWT obrigatório, escopo = empresa do usuário)
 
-| Método | Rota | Comportamento |
-|---|---|---|
-| `POST` | `/customers` | cria. `409` se já existe cliente com o mesmo `documento` na empresa |
-| `GET` | `/customers?search=&page=&limit=` | lista paginada (`{ data, page, limit, total }`), ordem por `nome`. `search` filtra por `nome` (contains, case-insensitive) **ou** `documento` (startsWith) |
-| `GET` | `/customers/:id` | detalhe. `404` se não pertence à empresa |
-| `PATCH` | `/customers/:id` | atualiza `nome`, `email`, `telefone`, `documento` (`409` se colidir) |
-| `DELETE` | `/customers/:id` | remove. Notas antigas mantêm a cópia dos dados e ficam com `customerId = null` (`onDelete: SetNull`). `204` |
+| Método   | Rota                              | Comportamento                                                                                                                                              |
+| -------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/customers`                      | cria. `409` se já existe cliente com o mesmo `documento` na empresa                                                                                        |
+| `GET`    | `/customers?search=&page=&limit=` | lista paginada (`{ data, page, limit, total }`), ordem por `nome`. `search` filtra por `nome` (contains, case-insensitive) **ou** `documento` (startsWith) |
+| `GET`    | `/customers/:id`                  | detalhe. `404` se não pertence à empresa                                                                                                                   |
+| `PATCH`  | `/customers/:id`                  | atualiza `nome`, `email`, `telefone`, `documento` (`409` se colidir)                                                                                       |
+| `DELETE` | `/customers/:id`                  | remove. Notas antigas mantêm a cópia dos dados e ficam com `customerId = null` (`onDelete: SetNull`). `204`                                                |
 
 DTOs: `documento` `^(\d{11}|\d{14})$`; `nome` 2–150; `email` opcional válido; `telefone` opcional 10–11 dígitos; `search` opcional 1–100; `page`/`limit` como em invoices.
 
@@ -102,10 +102,12 @@ descricao, valor, codigoTributacao   // inalterados
 ```
 
 Regra (validada no service, `400` com mensagem clara):
+
 - exatamente um de `customerId` **ou** (`tomadorDocumento` + `tomadorNome`);
 - `saveCustomer` só com `tomador*`.
 
 Fluxo em `InvoicesService.emit`:
+
 1. `getCompanyWithCertificate` → `assertCanEmit` (trial).
 2. Resolve o tomador: com `customerId` → `customers.findEntity` (404 se não é da empresa) e copia `documento/nome/email`; com `tomador*` e `saveCustomer` → `customers.findOrCreateByDocumento`; senão usa os campos como hoje.
 3. Cria a nota com a cópia dos dados e `customerId` (quando houver). Resto igual ao MVP.
@@ -118,12 +120,12 @@ Só um código novo: **`402`** `{ statusCode: 402, message: 'Trial expired', det
 
 ## 7. Testes
 
-| Spec | Casos novos |
-|---|---|
-| `companies.service.spec.ts` | `create` grava `TRIAL` + `trialEndsAt = now + 30d` (tolerância de 5 s); `assertCanEmit` passa em TRIAL vigente e em ACTIVE vencido, lança 402 em TRIAL vencido |
-| `customers.service.spec.ts` (novo) | cria; 409 documento duplicado; lista com `search` por nome e por documento (verifica o `where` montado); detalhe escopado; 404 de outra empresa; update; update com colisão 409; delete; `findOrCreateByDocumento` reaproveita existente |
-| `invoices.service.spec.ts` | emit com `customerId` copia dados do cliente e grava `customerId`; `customerId` de outra empresa → 404; `tomador*` + `saveCustomer` cria cliente e grava `customerId`; nem `customerId` nem `tomador*` → 400; ambos → 400; trial vencido → 402 e nenhuma nota criada |
-| `app.e2e.spec.ts` | fluxo ganha: criar cliente → emitir com `customerId` → nota traz `customerId` e dados copiados; listar clientes com `search` |
+| Spec                               | Casos novos                                                                                                                                                                                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `companies.service.spec.ts`        | `create` grava `TRIAL` + `trialEndsAt = now + 30d` (tolerância de 5 s); `assertCanEmit` passa em TRIAL vigente e em ACTIVE vencido, lança 402 em TRIAL vencido                                                                                                       |
+| `customers.service.spec.ts` (novo) | cria; 409 documento duplicado; lista com `search` por nome e por documento (verifica o `where` montado); detalhe escopado; 404 de outra empresa; update; update com colisão 409; delete; `findOrCreateByDocumento` reaproveita existente                             |
+| `invoices.service.spec.ts`         | emit com `customerId` copia dados do cliente e grava `customerId`; `customerId` de outra empresa → 404; `tomador*` + `saveCustomer` cria cliente e grava `customerId`; nem `customerId` nem `tomador*` → 400; ambos → 400; trial vencido → 402 e nenhuma nota criada |
+| `app.e2e.spec.ts`                  | fluxo ganha: criar cliente → emitir com `customerId` → nota traz `customerId` e dados copiados; listar clientes com `search`                                                                                                                                         |
 
 ## 8. Entregáveis fora do código
 

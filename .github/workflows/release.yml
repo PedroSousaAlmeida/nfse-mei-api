@@ -1,0 +1,59 @@
+name: Release
+
+# Merge qas → main: roda o CI no commit da main e cria a tag oficial vX.Y.Z +
+# GitHub Release. Não faz deploy
+# (produção é sempre manual, Pipeline Padrão). Se a tag já existe, só confere
+# que ela aponta para a mesma versão.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Tag e Release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0 }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun run scripts/version-check.ts
+      - name: Garantir tag e Release da versão do package.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(jq -r .version package.json)
+          TAG="v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            TAGGED_VERSION=$(git show "$TAG:package.json" | jq -r .version)
+            if [ "$TAGGED_VERSION" != "$VERSION" ]; then
+              echo "::error::tag $TAG aponta para o package.json $TAGGED_VERSION"; exit 1
+            fi
+            echo "tag $TAG já existe e confere"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --generate-notes --verify-tag
+          fi
+          echo "### $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release oficial criada. Deploy em produção é manual." >> "$GITHUB_STEP_SUMMARY"

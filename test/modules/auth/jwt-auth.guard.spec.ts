@@ -1,91 +1,247 @@
-import { beforeAll, describe, expect, it } from 'bun:test';
-import { ExecutionContext, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Reflector } from '@nestjs/core';
-import { SignJWT, generateKeyPair, type CryptoKey, type JWTVerifyGetKey } from 'jose';
-import { JwtAuthGuard } from '@/modules/auth/jwt-auth.guard';
-import { IS_PUBLIC_KEY } from '@/modules/auth/public.decorator';
+import { beforeAll, describe, expect, it } from 'bun:test'
+import {
+  ExecutionContext,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import { Reflector } from '@nestjs/core'
+import {
+  SignJWT,
+  generateKeyPair,
+  type CryptoKey,
+  type JWTPayload,
+  type JWTVerifyGetKey,
+  errors as joseErrors,
+} from 'jose'
+import type { Env } from '@/config/env'
+import { JwtAuthGuard } from '@/modules/auth/jwt-auth.guard'
+import { IS_PUBLIC_KEY } from '@/modules/auth/public.decorator'
 
-const ISSUER = 'http://localhost:3001/oidc';
-const AUDIENCE = 'https://api.matheo.local';
+const KEYCLOAK_URL = 'http://localhost:8080'
+const REALM = 'matheo-dev'
+const ISSUER = `${KEYCLOAK_URL}/realms/${REALM}`
+const AUDIENCE = 'matheo-api'
 
-let privateKey: CryptoKey;
-let publicKey: CryptoKey;
-let otherPrivateKey: CryptoKey;
+let privateKey: CryptoKey
+let publicKey: CryptoKey
+let otherPrivateKey: CryptoKey
 
-function contextFor(authorization?: string): { ctx: ExecutionContext; request: any } {
-  const request: any = { headers: authorization ? { authorization } : {} };
+type FakeRequest = {
+  headers: { authorization?: string }
+  user?: { id: string; roles: string[] }
+}
+
+function contextFor(authorization?: string): {
+  ctx: ExecutionContext
+  request: FakeRequest
+} {
+  const request: FakeRequest = { headers: authorization ? { authorization } : {} }
   const ctx = {
     switchToHttp: () => ({ getRequest: () => request }),
     getHandler: () => 'handler',
     getClass: () => 'class',
-  } as unknown as ExecutionContext;
-  return { ctx, request };
+  } as unknown as ExecutionContext
+  return { ctx, request }
 }
 
-function buildGuard(isPublic = false, jwks: JWTVerifyGetKey = async () => publicKey) {
+function buildGuard(
+  options: {
+    isPublic?: boolean
+    jwks?: JWTVerifyGetKey
+    url?: string
+  } = {}
+) {
+  const values: Partial<Env> = {
+    KEYCLOAK_URL: options.url ?? KEYCLOAK_URL,
+    KEYCLOAK_REALM: REALM,
+    KEYCLOAK_CLIENT_ID: AUDIENCE,
+  }
   const config = {
-    get: (key: string) => (key === 'LOGTO_ENDPOINT' ? 'http://localhost:3001' : AUDIENCE),
-  } as unknown as ConfigService<any, true>;
-  const reflector = { getAllAndOverride: (key: string) => (key === IS_PUBLIC_KEY ? isPublic : undefined) } as unknown as Reflector;
-  return new JwtAuthGuard(config, reflector, jwks);
+    get: (key: keyof Env) => values[key],
+  } as unknown as ConfigService<Env, true>
+  const reflector = {
+    getAllAndOverride: (key: string) =>
+      key === IS_PUBLIC_KEY ? (options.isPublic ?? false) : undefined,
+  } as unknown as Reflector
+  return new JwtAuthGuard(
+    config,
+    reflector,
+    options.jwks ?? (async () => publicKey)
+  )
 }
 
-async function token(overrides: { issuer?: string; audience?: string; key?: CryptoKey; exp?: string; sub?: string } = {}) {
-  return new SignJWT({})
-    .setProtectedHeader({ alg: 'ES384' })
+async function token(
+  overrides: {
+    issuer?: string
+    audience?: string | string[]
+    key?: CryptoKey
+    exp?: string
+    sub?: string
+    claims?: JWTPayload
+  } = {}
+) {
+  return new SignJWT({
+    typ: 'Bearer',
+    realm_access: { roles: ['default-roles-matheo-dev', 'user'] },
+    ...overrides.claims,
+  })
+    .setProtectedHeader({ alg: 'RS256' })
     .setIssuer(overrides.issuer ?? ISSUER)
-    .setAudience(overrides.audience ?? AUDIENCE)
+    .setAudience(overrides.audience ?? [AUDIENCE, 'account'])
     .setSubject(overrides.sub ?? 'user-123')
     .setIssuedAt()
     .setExpirationTime(overrides.exp ?? '1h')
-    .sign(overrides.key ?? privateKey);
+    .sign(overrides.key ?? privateKey)
 }
 
-describe('JwtAuthGuard', () => {
+describe('JwtAuthGuard (Keycloak)', () => {
   beforeAll(async () => {
-    ({ privateKey, publicKey } = await generateKeyPair('ES384'));
-    ({ privateKey: otherPrivateKey } = await generateKeyPair('ES384'));
-  });
+    ;({ privateKey, publicKey } = await generateKeyPair('RS256'))
+    ;({ privateKey: otherPrivateKey } = await generateKeyPair('RS256'))
+  })
 
-  it('accepts a valid token and sets request.user.id from sub', async () => {
-    const { ctx, request } = contextFor(`Bearer ${await token()}`);
-    await expect(buildGuard().canActivate(ctx)).resolves.toBe(true);
-    expect(request.user).toEqual({ id: 'user-123' });
-  });
+  it('aceita access token válido e põe sub e roles do realm em request.user', async () => {
+    const { ctx, request } = contextFor(`Bearer ${await token()}`)
+    await expect(buildGuard().canActivate(ctx)).resolves.toBe(true)
+    expect(request.user).toEqual({
+      id: 'user-123',
+      roles: ['default-roles-matheo-dev', 'user'],
+    })
+  })
 
-  it('rejects a missing Authorization header', async () => {
-    const { ctx } = contextFor(undefined);
-    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(UnauthorizedException);
-  });
+  it('sem realm_access, ou com roles que não são texto, o usuário fica sem roles', async () => {
+    const semRoles = contextFor(
+      `Bearer ${await token({ claims: { realm_access: undefined } })}`
+    )
+    await buildGuard().canActivate(semRoles.ctx)
+    expect(semRoles.request.user?.roles).toEqual([])
 
-  it('rejects a token signed by another key', async () => {
-    const { ctx } = contextFor(`Bearer ${await token({ key: otherPrivateKey })}`);
-    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(UnauthorizedException);
-  });
+    const invalidas = contextFor(
+      `Bearer ${await token({ claims: { realm_access: { roles: ['admin', 7, null] } } })}`
+    )
+    await buildGuard().canActivate(invalidas.ctx)
+    expect(invalidas.request.user?.roles).toEqual(['admin'])
+  })
 
-  it('rejects an expired token', async () => {
-    const { ctx } = contextFor(`Bearer ${await token({ exp: '-10s' })}`);
-    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(UnauthorizedException);
-  });
+  it('aceita KEYCLOAK_URL com barra no final', async () => {
+    const { ctx } = contextFor(`Bearer ${await token()}`)
+    await expect(
+      buildGuard({ url: `${KEYCLOAK_URL}/` }).canActivate(ctx)
+    ).resolves.toBe(true)
+  })
 
-  it('rejects wrong issuer and wrong audience', async () => {
-    const a = contextFor(`Bearer ${await token({ issuer: 'http://evil/oidc' })}`);
-    const b = contextFor(`Bearer ${await token({ audience: 'https://other' })}`);
-    await expect(buildGuard().canActivate(a.ctx)).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(buildGuard().canActivate(b.ctx)).rejects.toBeInstanceOf(UnauthorizedException);
-  });
+  it('recusa requisição sem header Authorization', async () => {
+    const { ctx } = contextFor(undefined)
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
 
-  it('lets @Public() routes through without a token', async () => {
-    const { ctx } = contextFor(undefined);
-    await expect(buildGuard(true).canActivate(ctx)).resolves.toBe(true);
-  });
+  it('recusa token assinado por outra chave', async () => {
+    const { ctx } = contextFor(`Bearer ${await token({ key: otherPrivateKey })}`)
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
 
-  it('rejects with ServiceUnavailableException when the key getter fails (e.g. JWKS fetch/network error)', async () => {
+  it('recusa token expirado', async () => {
+    const { ctx } = contextFor(`Bearer ${await token({ exp: '-10s' })}`)
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
+  it('recusa token de outro realm', async () => {
+    const { ctx } = contextFor(
+      `Bearer ${await token({ issuer: `${KEYCLOAK_URL}/realms/outro-cliente` })}`
+    )
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
+  it('recusa ID token do front (audience matheo-frontend, typ ID)', async () => {
+    const { ctx } = contextFor(
+      `Bearer ${await token({ audience: 'matheo-frontend', claims: { typ: 'ID' } })}`
+    )
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
+  it('recusa access token do realm emitido para outro client (audience errada)', async () => {
+    const { ctx } = contextFor(`Bearer ${await token({ audience: 'account' })}`)
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
+  it('recusa token com a audience certa mas typ diferente de Bearer', async () => {
+    const { ctx } = contextFor(
+      `Bearer ${await token({ claims: { typ: 'Refresh' } })}`
+    )
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
+  it('recusa token sem sub', async () => {
+    const semSub = await new SignJWT({ typ: 'Bearer' })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(ISSUER)
+      .setAudience(AUDIENCE)
+      .setExpirationTime('1h')
+      .sign(privateKey)
+    const { ctx } = contextFor(`Bearer ${semSub}`)
+    await expect(buildGuard().canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+
+  it('deixa rotas @Public() passarem sem token', async () => {
+    const { ctx } = contextFor(undefined)
+    await expect(buildGuard({ isPublic: true }).canActivate(ctx)).resolves.toBe(
+      true
+    )
+  })
+
+  it('responde 503 quando não consegue buscar as chaves (JWKS fora do ar)', async () => {
     const failingJwks: JWTVerifyGetKey = async () => {
-      throw new Error('ECONNREFUSED');
-    };
-    const { ctx } = contextFor(`Bearer ${await token()}`);
-    await expect(buildGuard(false, failingJwks).canActivate(ctx)).rejects.toBeInstanceOf(ServiceUnavailableException);
-  });
-});
+      throw new Error('ECONNREFUSED')
+    }
+    const { ctx } = contextFor(`Bearer ${await token()}`)
+    await expect(
+      buildGuard({ jwks: failingJwks }).canActivate(ctx)
+    ).rejects.toBeInstanceOf(ServiceUnavailableException)
+  })
+
+  it('responde 503 (e não 401) quando o JWKS dá timeout ou o Keycloak devolve erro', async () => {
+    const indisponiveis: Error[] = [
+      new joseErrors.JWKSTimeout(),
+      new joseErrors.JOSEError(
+        'Expected 200 OK from the JSON Web Key Set HTTP response'
+      ),
+      new joseErrors.JWKSInvalid(),
+    ]
+    for (const erro of indisponiveis) {
+      const jwks: JWTVerifyGetKey = async () => {
+        throw erro
+      }
+      const { ctx } = contextFor(`Bearer ${await token()}`)
+      await expect(buildGuard({ jwks }).canActivate(ctx)).rejects.toBeInstanceOf(
+        ServiceUnavailableException
+      )
+    }
+  })
+
+  it('chave que não existe no JWKS continua 401', async () => {
+    const jwks: JWTVerifyGetKey = async () => {
+      throw new joseErrors.JWKSNoMatchingKey()
+    }
+    const { ctx } = contextFor(`Bearer ${await token()}`)
+    await expect(buildGuard({ jwks }).canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException
+    )
+  })
+})

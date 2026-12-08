@@ -1,27 +1,208 @@
 name: CI
 
+# Gate de todo PR para dev, qas e main e de todo push na dev (Pipeline Padrão do
+# vault). Espelha os jobs do ci-node.yml do TeamDevSolutionsBI/ci-templates com
+# os equivalentes em Bun: o template roda npm ci/npm audit e este projeto usa
+# bun.lock, então ainda não dá para chamá-lo. Os nomes dos jobs são os status
+# checks obrigatórios do ruleset das branches.
 on:
   pull_request:
+    branches: [dev, qas, main]
+    # edited: PR empilhado que passa a apontar para dev/qas/main quando a base é
+    # mergeada não gera synchronize; sem isso os checks obrigatórios nunca rodam.
+    types: [opened, synchronize, reopened, edited]
   push:
-    branches: [main]
+    branches: [dev]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # Só para o prisma generate: o client gerado não conecta em nada no build.
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
 
 jobs:
-  test:
+  audit:
+    name: Auditoria de dependências
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun audit --audit-level=high
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: Generate Prisma client
-        run: bunx --bun prisma generate
-        env:
-          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      - run: bun run lint
+
+  format:
+    name: Formatação
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run format:check
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx --bun prisma generate
       - run: bun run typecheck
-      - run: bun test
+
+  test:
+    name: Testes e cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx --bun prisma generate
+      # coverageThreshold do bunfig.toml: abaixo de 80% o comando falha.
+      - run: bun run test:coverage
+
+  e2e:
+    name: E2E (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx --bun prisma generate
+      - run: bunx --bun prisma migrate deploy
+      - run: bun run test:e2e
+
+  contracts:
+    name: Versão e OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx --bun prisma generate
       - run: bun run version:check
-      - name: OpenAPI document is up to date
+      - name: docs/openapi.json está atualizado
         run: |
           bun run openapi:export
-          git diff --exit-code -- docs/openapi.json || (echo '::error::docs/openapi.json is stale — run `bun run openapi:export` and commit' && exit 1)
+          git diff --exit-code -- docs/openapi.json || (echo "::error::docs/openapi.json is stale - run 'bun run openapi:export' and commit" && exit 1)
+
+  # Quebrar o Dockerfile aparece no PR, não no release. Sobe o container contra
+  # um Postgres de serviço (o CMD roda as migrations) e confere o /health.
+  image:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: app:ci
+          build-args: GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test (/health)
+        run: |
+          set -euo pipefail
+          docker run -d --name api --network host \
+            -e DATABASE_URL=postgresql://ci:ci@localhost:5432/ci \
+            -e KEYCLOAK_URL=http://localhost:8080 \
+            -e KEYCLOAK_REALM=ci \
+            -e KEYCLOAK_CLIENT_ID=matheo-api \
+            -e CERT_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+            -e NFSE_ENV=fake \
+            app:ci
+          for _ in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/v0/health; then echo; exit 0; fi
+            sleep 2
+          done
+          echo '::error::/api/v0/health did not answer 200'
+          docker logs api
+          exit 1
+
+  # PR para qas ou main: a versão precisa ter subido em relação à última release
+  # oficial e ainda não pode estar lançada (o bump é feito na dev, antes do PR
+  # dev → qas). PR para dev não exige bump.
+  bump:
+    name: Bump de versão
+    if: github.event_name == 'pull_request' && (github.base_ref == 'qas' || github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0 }
+      - name: Versão nova e ainda não lançada
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          # Back-merge do hotfix (main → qas, Hotfix do vault): carrega a versão que a
+          # main acabou de lançar, então não há bump a exigir.
+          if [ "$HEAD_REF" = "main" ]; then
+            echo "back-merge main → $BASE_REF: sem checagem de bump"; exit 0
+          fi
+          NEW=$(jq -r .version package.json)
+          LAST=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | { grep -vE -- '-rc\.' || true; } | sed 's/^v//' | sort -V | tail -n1)
+          LAST=${LAST:-0.0.0}
+          BASE=$(git show "origin/$BASE_REF:package.json" 2>/dev/null | jq -r .version || echo 0.0.0)
+          echo "última release=$LAST  $BASE_REF=$BASE  PR=$NEW"
+          if git rev-parse -q --verify "refs/tags/v$NEW" >/dev/null; then
+            echo "::error::v$NEW já foi lançada; faça o bump na dev"; exit 1
+          fi
+          if [ "$NEW" = "$LAST" ] || [ "$(printf '%s\n%s\n' "$LAST" "$NEW" | sort -V | tail -n1)" != "$NEW" ]; then
+            echo "::error::package.json ($NEW) precisa ser maior que a última release ($LAST)"; exit 1
+          fi
+          # Igual à base é permitido (novo rc da mesma versão); menor nunca.
+          if [ "$(printf '%s\n%s\n' "$BASE" "$NEW" | sort -V | tail -n1)" != "$NEW" ]; then
+            echo "::error::package.json ($NEW) não pode ser menor que a versão da $BASE_REF ($BASE)"; exit 1
+          fi

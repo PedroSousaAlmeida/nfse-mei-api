@@ -1,0 +1,53 @@
+name: Release RC
+
+# Merge dev → qas (push em qas) ou push em hotfix/** (Hotfix): roda o CI e cria
+# a tag vX.Y.Z-rc.N + GitHub pre-release (Versionamento Semântico do vault).
+# Deploy automático em QAS ainda não existe: entra junto com a infra (ECR/SSM).
+on:
+  push:
+    branches: [qas, 'hotfix/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-rc-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  rc:
+    name: Tag e pre-release rc
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0 }
+      - name: Criar vX.Y.Z-rc.N
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(jq -r .version package.json)
+          # Versão já lançada: back-merge main → qas sem trabalho novo, ou hotfix/**
+          # recém-criado antes do bump de patch. Não há rc a criar, e não é erro
+          # (o bump de PRs para qas/main é cobrado pelo job "Bump de versão" do CI).
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::notice::v$VERSION já foi lançada; nenhum rc criado (faça o bump para gerar um rc)"
+            echo "v$VERSION já lançada: nenhum rc criado." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          N=$(( $(git tag -l "v$VERSION-rc.*" | wc -l) + 1 ))
+          TAG="v$VERSION-rc.$N"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release candidate $TAG"
+          git push origin "$TAG"
+          gh release create "$TAG" --title "$TAG" --generate-notes --prerelease --target "$GITHUB_SHA"
+          echo "### $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "pre-release criada a partir de \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"

@@ -7,46 +7,64 @@ import {
   Logger,
   NotFoundException,
   UnprocessableEntityException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Invoice, Prisma } from '../../../generated/prisma/client';
-import type { Env } from '../../config/env';
-import { PrismaService } from '../../prisma/prisma.service';
-import { AuditService } from '../audit/audit.service';
-import { CompaniesService } from '../companies/companies.service';
-import { CustomersService } from '../customers/customers.service';
-import { NfseRejectedError, NfseUnavailableError } from '../nfse/errors';
-import { NFSE_GATEWAY, type DpsData, type NfseAmbiente, type NfseGateway } from '../nfse/nfse-gateway';
-import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { ListInvoicesDto } from './dto/list-invoices.dto';
+} from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import type { Invoice, Prisma } from '../../../generated/prisma/client'
+import type { Env } from '../../config/env'
+import { PrismaService } from '../../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
+import { CompaniesService } from '../companies/companies.service'
+import { CustomersService } from '../customers/customers.service'
+import { NfseRejectedError, NfseUnavailableError } from '../nfse/errors'
+import { TaxCodesService } from '../tax-codes/tax-codes.service'
+import {
+  NFSE_GATEWAY,
+  type DpsData,
+  type NfseAmbiente,
+  type NfseGateway,
+} from '../nfse/nfse-gateway'
+import { CreateInvoiceDto } from './dto/create-invoice.dto'
+import { ListInvoicesDto } from './dto/list-invoices.dto'
 
-export const DEFAULT_SERIE = '1';
+export const DEFAULT_SERIE = '1'
 
-export type InvoiceResponse = Omit<Invoice, 'xmlDps' | 'xmlNfse' | 'valor'> & { valor: string };
-
-export interface InvoiceSummary {
-  month: { count: number; total: string; start: string };
-  year: { count: number; total: string; start: string };
-  byStatus: Record<'PENDING' | 'ISSUED' | 'REJECTED' | 'CANCELLED', number>;
-  annualLimit: string;
-  annualUsagePct: number;
+export type InvoiceResponse = Omit<Invoice, 'xmlDps' | 'xmlNfse' | 'valor'> & {
+  valor: string
 }
 
-const FISCAL_TIME_ZONE = 'America/Sao_Paulo';
+export interface InvoiceSummary {
+  month: { count: number; total: string; start: string }
+  year: { count: number; total: string; start: string }
+  byStatus: Record<'PENDING' | 'ISSUED' | 'REJECTED' | 'CANCELLED', number>
+  annualLimit: string
+  annualUsagePct: number
+}
+
+const FISCAL_TIME_ZONE = 'America/Sao_Paulo'
 
 /** First instant of the current month and year in the fiscal time zone (Brazil has no DST since 2019: fixed -03:00). */
-export function fiscalPeriodStarts(now: Date): { monthStart: Date; yearStart: Date } {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: FISCAL_TIME_ZONE, year: 'numeric', month: '2-digit' }).formatToParts(now);
-  const year = parts.find((p) => p.type === 'year')!.value;
-  const month = parts.find((p) => p.type === 'month')!.value;
-  return { monthStart: new Date(`${year}-${month}-01T00:00:00-03:00`), yearStart: new Date(`${year}-01-01T00:00:00-03:00`) };
+export function fiscalPeriodStarts(now: Date): {
+  monthStart: Date
+  yearStart: Date
+} {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: FISCAL_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now)
+  const year = parts.find((p) => p.type === 'year')!.value
+  const month = parts.find((p) => p.type === 'month')!.value
+  return {
+    monthStart: new Date(`${year}-${month}-01T00:00:00-03:00`),
+    yearStart: new Date(`${year}-01-01T00:00:00-03:00`),
+  }
 }
 
 @Injectable()
 export class InvoicesService {
-  private readonly logger = new Logger(InvoicesService.name);
-  private readonly ambiente: NfseAmbiente;
-  private readonly annualLimit: number;
+  private readonly logger = new Logger(InvoicesService.name)
+  private readonly ambiente: NfseAmbiente
+  private readonly annualLimit: number
 
   constructor(
     private readonly prisma: PrismaService,
@@ -54,24 +72,31 @@ export class InvoicesService {
     private readonly customers: CustomersService,
     private readonly audit: AuditService,
     @Inject(NFSE_GATEWAY) private readonly gateway: NfseGateway,
-    config: ConfigService<Env, true>,
+    private readonly taxCodes: TaxCodesService,
+    config: ConfigService<Env, true>
   ) {
-    this.ambiente = config.get('NFSE_ENV', { infer: true }) === 'producao' ? 'producao' : 'homologacao';
-    this.annualLimit = config.get('MEI_ANNUAL_LIMIT', { infer: true });
+    this.ambiente =
+      config.get('NFSE_ENV', { infer: true }) === 'producao' ?
+        'producao'
+      : 'homologacao'
+    this.annualLimit = config.get('MEI_ANNUAL_LIMIT', { infer: true })
   }
 
   async emit(userId: string, dto: CreateInvoiceDto): Promise<InvoiceResponse> {
-    const { company, certificate } = await this.companies.getCompanyWithCertificate(userId);
-    const tomador = await this.resolveTomador(userId, company.id, dto);
-    const valor = dto.valor.toFixed(2);
+    // Sem empresa ou certificado, esse erro vem primeiro: é o que o front trata no onboarding.
+    const { company, certificate } =
+      await this.companies.getCompanyWithCertificate(userId)
+    this.taxCodes.assertValid(dto.codigoTributacao, dto.codigoNbs)
+    const tomador = await this.resolveTomador(userId, company.id, dto)
+    const valor = dto.valor.toFixed(2)
 
-    let invoice: Invoice;
+    let invoice: Invoice
     try {
       invoice = await this.prisma.$transaction(async (tx) => {
         const { _max } = await tx.invoice.aggregate({
           where: { companyId: company.id, dpsSerie: DEFAULT_SERIE },
           _max: { dpsNumero: true },
-        });
+        })
         return tx.invoice.create({
           data: {
             companyId: company.id,
@@ -85,14 +110,17 @@ export class InvoicesService {
             descricao: dto.descricao,
             valor,
             codigoTributacao: dto.codigoTributacao,
+            codigoNbs: dto.codigoNbs ?? null,
           },
-        });
-      });
+        })
+      })
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002') {
-        throw new ConflictException('Concurrent emission for this company; retry the request');
+        throw new ConflictException(
+          'Concurrent emission for this company; retry the request'
+        )
       }
-      throw error;
+      throw error
     }
 
     const dps: DpsData = {
@@ -100,20 +128,36 @@ export class InvoicesService {
       serie: invoice.dpsSerie,
       numero: invoice.dpsNumero,
       dataEmissao: invoice.createdAt,
-      prestador: { cnpj: company.cnpj, inscricaoMunicipal: company.inscricaoMunicipal, codigoMunicipio: company.codigoMunicipio },
-      tomador: { documento: invoice.tomadorDocumento, nome: invoice.tomadorNome, email: invoice.tomadorEmail },
-      servico: { codigoTributacao: invoice.codigoTributacao, descricao: invoice.descricao, valor },
-    };
+      prestador: {
+        cnpj: company.cnpj,
+        inscricaoMunicipal: company.inscricaoMunicipal,
+        codigoMunicipio: company.codigoMunicipio,
+      },
+      tomador: {
+        documento: invoice.tomadorDocumento,
+        nome: invoice.tomadorNome,
+        email: invoice.tomadorEmail,
+      },
+      servico: {
+        codigoTributacao: invoice.codigoTributacao,
+        codigoNbs: invoice.codigoNbs,
+        descricao: invoice.descricao,
+        valor,
+      },
+    }
 
-    let result: Awaited<ReturnType<NfseGateway['emit']>>;
+    let result: Awaited<ReturnType<NfseGateway['emit']>>
     try {
-      result = await this.gateway.emit(dps, certificate);
+      result = await this.gateway.emit(dps, certificate)
     } catch (error) {
       if (error instanceof NfseRejectedError) {
         await this.prisma.invoice.update({
           where: { id: invoice.id },
-          data: { status: 'REJECTED', rejectionReason: `${error.code}: ${error.message}` },
-        });
+          data: {
+            status: 'REJECTED',
+            rejectionReason: `${error.code}: ${error.message}`,
+          },
+        })
         await this.audit.record({
           action: 'invoice.rejected',
           companyId: company.id,
@@ -121,8 +165,12 @@ export class InvoicesService {
           entityId: invoice.id,
           outcome: 'FAILURE',
           statusCode: 422,
-          metadata: { dpsNumero: invoice.dpsNumero, code: error.code, reason: error.message },
-        });
+          metadata: {
+            dpsNumero: invoice.dpsNumero,
+            code: error.code,
+            reason: error.message,
+          },
+        })
       } else if (error instanceof NfseUnavailableError) {
         await this.audit.record({
           action: 'invoice.pending',
@@ -132,18 +180,23 @@ export class InvoicesService {
           outcome: 'FAILURE',
           statusCode: 502,
           metadata: { dpsNumero: invoice.dpsNumero },
-        });
+        })
       }
-      this.mapGatewayError(error, invoice.id, 'NFS-e rejected by the national API', 'National NFS-e API unavailable; invoice kept as PENDING');
+      this.mapGatewayError(
+        error,
+        invoice.id,
+        'NFS-e rejected by the national API',
+        'National NFS-e API unavailable; invoice kept as PENDING'
+      )
     }
 
-    let issued: Invoice;
+    let issued: Invoice
     try {
       issued = await this.persistOutcome(
         invoice.id,
         { status: 'ISSUED', ...result },
-        `Invoice ${invoice.id} was issued at the national API (chaveAcesso=${result.chaveAcesso}, numeroNfse=${result.numeroNfse}) but could not be persisted; reconcile manually`,
-      );
+        `Invoice ${invoice.id} was issued at the national API (chaveAcesso=${result.chaveAcesso}, numeroNfse=${result.numeroNfse}) but could not be persisted; reconcile manually`
+      )
     } catch (error) {
       await this.audit.record({
         action: 'invoice.emitted',
@@ -152,9 +205,14 @@ export class InvoicesService {
         entityId: invoice.id,
         outcome: 'FAILURE',
         statusCode: 500,
-        metadata: { dpsNumero: invoice.dpsNumero, chaveAcesso: result.chaveAcesso, numeroNfse: result.numeroNfse, persisted: false },
-      });
-      throw error;
+        metadata: {
+          dpsNumero: invoice.dpsNumero,
+          chaveAcesso: result.chaveAcesso,
+          numeroNfse: result.numeroNfse,
+          persisted: false,
+        },
+      })
+      throw error
     }
     await this.audit.record({
       action: 'invoice.emitted',
@@ -170,28 +228,38 @@ export class InvoicesService {
         tomadorDocumento: issued.tomadorDocumento,
         customerId: issued.customerId,
       },
-    });
-    return this.toResponse(issued);
+    })
+    return this.toResponse(issued)
   }
 
   async findAll(userId: string, query: ListInvoicesDto) {
-    const { id: companyId } = await this.companies.findMine(userId);
+    const { id: companyId } = await this.companies.findMine(userId)
     const where: Prisma.InvoiceWhereInput = {
       companyId,
       ...(query.status ? { status: query.status } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { tomadorNome: { contains: query.search, mode: 'insensitive' } },
-              { tomadorDocumento: { startsWith: query.search } },
-              { numeroNfse: query.search },
-            ],
-          }
-        : {}),
-      ...(query.from || query.to
-        ? { createdAt: { ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lte: query.to } : {}) } }
-        : {}),
-    };
+      ...(query.search ?
+        {
+          OR: [
+            { tomadorNome: { contains: query.search, mode: 'insensitive' } },
+            {
+              tomadorDocumento: {
+                startsWith: query.search.trim(),
+                mode: 'insensitive',
+              },
+            },
+            { numeroNfse: query.search },
+          ],
+        }
+      : {}),
+      ...(query.from || query.to ?
+        {
+          createdAt: {
+            ...(query.from ? { gte: query.from } : {}),
+            ...(query.to ? { lte: query.to } : {}),
+          },
+        }
+      : {}),
+    }
     const [rows, total] = await Promise.all([
       this.prisma.invoice.findMany({
         where,
@@ -200,15 +268,27 @@ export class InvoicesService {
         take: query.limit,
       }),
       this.prisma.invoice.count({ where }),
-    ]);
-    return { data: rows.map((row) => this.toResponse(row)), page: query.page, limit: query.limit, total };
+    ])
+    return {
+      data: rows.map((row) => this.toResponse(row)),
+      page: query.page,
+      limit: query.limit,
+      total,
+    }
   }
 
-  async countStalePending(userId: string, olderThanMinutes: number): Promise<number> {
-    const { id: companyId } = await this.companies.findMine(userId);
+  async countStalePending(
+    userId: string,
+    olderThanMinutes: number
+  ): Promise<number> {
+    const { id: companyId } = await this.companies.findMine(userId)
     return this.prisma.invoice.count({
-      where: { companyId, status: 'PENDING', createdAt: { lt: new Date(Date.now() - olderThanMinutes * 60_000) } },
-    });
+      where: {
+        companyId,
+        status: 'PENDING',
+        createdAt: { lt: new Date(Date.now() - olderThanMinutes * 60_000) },
+      },
+    })
   }
 
   /**
@@ -216,43 +296,71 @@ export class InvoicesService {
    * with month/year boundaries in America/Sao_Paulo (the fiscal calendar).
    */
   async getSummary(userId: string): Promise<InvoiceSummary> {
-    const { id: companyId } = await this.companies.findMine(userId);
-    const { monthStart, yearStart } = fiscalPeriodStarts(new Date());
-    const issued = { companyId, status: 'ISSUED' as const };
+    const { id: companyId } = await this.companies.findMine(userId)
+    const { monthStart, yearStart } = fiscalPeriodStarts(new Date())
+    const issued = { companyId, status: 'ISSUED' as const }
     const [month, year, groups] = await Promise.all([
-      this.prisma.invoice.aggregate({ where: { ...issued, createdAt: { gte: monthStart } }, _count: { _all: true }, _sum: { valor: true } }),
-      this.prisma.invoice.aggregate({ where: { ...issued, createdAt: { gte: yearStart } }, _count: { _all: true }, _sum: { valor: true } }),
-      this.prisma.invoice.groupBy({ by: ['status'], where: { companyId }, _count: { _all: true } }),
-    ]);
-    const byStatus = { PENDING: 0, ISSUED: 0, REJECTED: 0, CANCELLED: 0 };
-    for (const g of groups) byStatus[g.status] = g._count._all;
-    const yearTotal = Number(year._sum.valor ?? 0);
-    const annualLimit = this.annualLimit;
+      this.prisma.invoice.aggregate({
+        where: { ...issued, createdAt: { gte: monthStart } },
+        _count: { _all: true },
+        _sum: { valor: true },
+      }),
+      this.prisma.invoice.aggregate({
+        where: { ...issued, createdAt: { gte: yearStart } },
+        _count: { _all: true },
+        _sum: { valor: true },
+      }),
+      this.prisma.invoice.groupBy({
+        by: ['status'],
+        where: { companyId },
+        _count: { _all: true },
+      }),
+    ])
+    const byStatus = { PENDING: 0, ISSUED: 0, REJECTED: 0, CANCELLED: 0 }
+    for (const g of groups) byStatus[g.status] = g._count._all
+    const yearTotal = Number(year._sum.valor ?? 0)
+    const annualLimit = this.annualLimit
     return {
-      month: { count: month._count._all, total: Number(month._sum.valor ?? 0).toFixed(2), start: monthStart.toISOString() },
-      year: { count: year._count._all, total: yearTotal.toFixed(2), start: yearStart.toISOString() },
+      month: {
+        count: month._count._all,
+        total: Number(month._sum.valor ?? 0).toFixed(2),
+        start: monthStart.toISOString(),
+      },
+      year: {
+        count: year._count._all,
+        total: yearTotal.toFixed(2),
+        start: yearStart.toISOString(),
+      },
       byStatus,
       annualLimit: annualLimit.toFixed(2),
       annualUsagePct: Math.round((yearTotal / annualLimit) * 1000) / 10,
-    };
+    }
   }
 
   async findOne(userId: string, id: string): Promise<InvoiceResponse> {
-    return this.toResponse(await this.findEntity(userId, id));
+    return this.toResponse(await this.findEntity(userId, id))
   }
 
   async getXml(userId: string, id: string): Promise<string> {
-    const invoice = await this.findEntity(userId, id);
-    if (!invoice.xmlNfse) throw new NotFoundException('Invoice has no NFS-e XML (not issued)');
-    return invoice.xmlNfse;
+    const invoice = await this.findEntity(userId, id)
+    if (!invoice.xmlNfse)
+      throw new NotFoundException('Invoice has no NFS-e XML (not issued)')
+    return invoice.xmlNfse
   }
 
-  async cancel(userId: string, id: string, motivo: string): Promise<InvoiceResponse> {
-    const invoice = await this.findEntity(userId, id);
+  async cancel(
+    userId: string,
+    id: string,
+    motivo: string
+  ): Promise<InvoiceResponse> {
+    const invoice = await this.findEntity(userId, id)
     if (invoice.status !== 'ISSUED' || !invoice.chaveAcesso) {
-      throw new ConflictException(`Only ISSUED invoices can be cancelled (current: ${invoice.status})`);
+      throw new ConflictException(
+        `Only ISSUED invoices can be cancelled (current: ${invoice.status})`
+      )
     }
-    const { company, certificate } = await this.companies.getCompanyWithCertificate(userId);
+    const { company, certificate } =
+      await this.companies.getCompanyWithCertificate(userId)
 
     try {
       await this.gateway.cancel(
@@ -260,10 +368,14 @@ export class InvoicesService {
         motivo,
         {
           ambiente: this.ambiente,
-          prestador: { cnpj: company.cnpj, inscricaoMunicipal: company.inscricaoMunicipal, codigoMunicipio: company.codigoMunicipio },
+          prestador: {
+            cnpj: company.cnpj,
+            inscricaoMunicipal: company.inscricaoMunicipal,
+            codigoMunicipio: company.codigoMunicipio,
+          },
         },
-        certificate,
-      );
+        certificate
+      )
     } catch (error) {
       if (error instanceof NfseRejectedError) {
         await this.audit.record({
@@ -273,19 +385,28 @@ export class InvoicesService {
           entityId: invoice.id,
           outcome: 'FAILURE',
           statusCode: 422,
-          metadata: { chaveAcesso: invoice.chaveAcesso, code: error.code, reason: error.message },
-        });
+          metadata: {
+            chaveAcesso: invoice.chaveAcesso,
+            code: error.code,
+            reason: error.message,
+          },
+        })
       }
-      this.mapGatewayError(error, invoice.id, 'Cancellation rejected by the national API', 'National NFS-e API unavailable');
+      this.mapGatewayError(
+        error,
+        invoice.id,
+        'Cancellation rejected by the national API',
+        'National NFS-e API unavailable'
+      )
     }
 
-    let cancelled: Invoice;
+    let cancelled: Invoice
     try {
       cancelled = await this.persistOutcome(
         invoice.id,
         { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: motivo },
-        `Invoice ${invoice.id} was cancelled at the national API (chaveAcesso=${invoice.chaveAcesso}) but could not be persisted; reconcile manually`,
-      );
+        `Invoice ${invoice.id} was cancelled at the national API (chaveAcesso=${invoice.chaveAcesso}) but could not be persisted; reconcile manually`
+      )
     } catch (error) {
       await this.audit.record({
         action: 'invoice.cancelled',
@@ -295,8 +416,8 @@ export class InvoicesService {
         outcome: 'FAILURE',
         statusCode: 500,
         metadata: { chaveAcesso: invoice.chaveAcesso, motivo, persisted: false },
-      });
-      throw error;
+      })
+      throw error
     }
     await this.audit.record({
       action: 'invoice.cancelled',
@@ -305,26 +426,34 @@ export class InvoicesService {
       entityId: cancelled.id,
       statusCode: 200,
       metadata: { chaveAcesso: cancelled.chaveAcesso, motivo },
-    });
-    return this.toResponse(cancelled);
+    })
+    return this.toResponse(cancelled)
   }
 
   async getPdf(userId: string, id: string): Promise<Buffer> {
-    const invoice = await this.findEntity(userId, id);
-    if (!invoice.chaveAcesso) throw new NotFoundException('Invoice has no NFS-e (not issued)');
-    const { certificate } = await this.companies.getCompanyWithCertificate(userId);
+    const invoice = await this.findEntity(userId, id)
+    if (!invoice.chaveAcesso)
+      throw new NotFoundException('Invoice has no NFS-e (not issued)')
+    const { certificate } = await this.companies.getCompanyWithCertificate(userId)
     try {
-      return await this.gateway.pdf(invoice.chaveAcesso, certificate);
+      return await this.gateway.pdf(invoice.chaveAcesso, certificate)
     } catch (error) {
-      this.mapGatewayError(error, invoice.id, 'PDF request rejected by the national API', 'National NFS-e API unavailable');
+      this.mapGatewayError(
+        error,
+        invoice.id,
+        'PDF request rejected by the national API',
+        'National NFS-e API unavailable'
+      )
     }
   }
 
   protected async findEntity(userId: string, id: string): Promise<Invoice> {
-    const { id: companyId } = await this.companies.findMine(userId);
-    const invoice = await this.prisma.invoice.findFirst({ where: { id, companyId } });
-    if (!invoice) throw new NotFoundException('Invoice not found');
-    return invoice;
+    const { id: companyId } = await this.companies.findMine(userId)
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id, companyId },
+    })
+    if (!invoice) throw new NotFoundException('Invoice not found')
+    return invoice
   }
 
   /**
@@ -334,25 +463,52 @@ export class InvoicesService {
   private async resolveTomador(
     userId: string,
     companyId: string,
-    dto: CreateInvoiceDto,
-  ): Promise<{ customerId: string | null; documento: string; nome: string; email: string | null }> {
-    const hasInline = Boolean(dto.tomadorDocumento || dto.tomadorNome || dto.tomadorEmail);
-    if (dto.customerId && hasInline) throw new BadRequestException('Provide either customerId or tomador* fields, not both');
-    if (dto.customerId && dto.saveCustomer) throw new BadRequestException('saveCustomer only applies to tomador* fields');
+    dto: CreateInvoiceDto
+  ): Promise<{
+    customerId: string | null
+    documento: string
+    nome: string
+    email: string | null
+  }> {
+    const hasInline = Boolean(
+      dto.tomadorDocumento || dto.tomadorNome || dto.tomadorEmail
+    )
+    if (dto.customerId && hasInline)
+      throw new BadRequestException(
+        'Provide either customerId or tomador* fields, not both'
+      )
+    if (dto.customerId && dto.saveCustomer)
+      throw new BadRequestException(
+        'saveCustomer only applies to tomador* fields'
+      )
 
     if (dto.customerId) {
-      const customer = await this.customers.findEntity(userId, dto.customerId);
-      return { customerId: customer.id, documento: customer.documento, nome: customer.nome, email: customer.email };
+      const customer = await this.customers.findEntity(userId, dto.customerId)
+      return {
+        customerId: customer.id,
+        documento: customer.documento,
+        nome: customer.nome,
+        email: customer.email,
+      }
     }
     if (!dto.tomadorDocumento || !dto.tomadorNome) {
-      throw new BadRequestException('Provide customerId or tomadorDocumento + tomadorNome');
+      throw new BadRequestException(
+        'Provide customerId or tomadorDocumento + tomadorNome'
+      )
     }
-    const inline = { documento: dto.tomadorDocumento, nome: dto.tomadorNome, email: dto.tomadorEmail ?? null };
+    const inline = {
+      documento: dto.tomadorDocumento,
+      nome: dto.tomadorNome,
+      email: dto.tomadorEmail ?? null,
+    }
     if (dto.saveCustomer) {
-      const customer = await this.customers.findOrCreateByDocumento(companyId, inline);
-      return { customerId: customer.id, ...inline };
+      const customer = await this.customers.findOrCreateByDocumento(
+        companyId,
+        inline
+      )
+      return { customerId: customer.id, ...inline }
     }
-    return { customerId: null, ...inline };
+    return { customerId: null, ...inline }
   }
 
   /**
@@ -360,34 +516,52 @@ export class InvoicesService {
    * Retries once; if it still fails, logs an alert for manual reconciliation and rethrows.
    * Never logs XML.
    */
-  private async persistOutcome(invoiceId: string, data: Prisma.InvoiceUpdateInput, unrecoverableLogMessage: string): Promise<Invoice> {
+  private async persistOutcome(
+    invoiceId: string,
+    data: Prisma.InvoiceUpdateInput,
+    unrecoverableLogMessage: string
+  ): Promise<Invoice> {
     try {
-      return await this.prisma.invoice.update({ where: { id: invoiceId }, data });
+      return await this.prisma.invoice.update({ where: { id: invoiceId }, data })
     } catch {
       try {
-        return await this.prisma.invoice.update({ where: { id: invoiceId }, data });
+        return await this.prisma.invoice.update({
+          where: { id: invoiceId },
+          data,
+        })
       } catch (error) {
-        this.logger.error(unrecoverableLogMessage, error instanceof Error ? error.stack : String(error));
-        throw error;
+        this.logger.error(
+          unrecoverableLogMessage,
+          error instanceof Error ? error.stack : String(error)
+        )
+        throw error
       }
     }
   }
 
-  private mapGatewayError(error: unknown, invoiceId: string, rejectedMessage: string, unavailableMessage: string): never {
+  private mapGatewayError(
+    error: unknown,
+    invoiceId: string,
+    rejectedMessage: string,
+    unavailableMessage: string
+  ): never {
     if (error instanceof NfseRejectedError) {
       throw new UnprocessableEntityException({
         message: rejectedMessage,
         details: { invoiceId, code: error.code, reason: error.message },
-      });
+      })
     }
     if (error instanceof NfseUnavailableError) {
-      throw new BadGatewayException({ message: unavailableMessage, details: { invoiceId } });
+      throw new BadGatewayException({
+        message: unavailableMessage,
+        details: { invoiceId },
+      })
     }
-    throw error;
+    throw error
   }
 
   protected toResponse(invoice: Invoice): InvoiceResponse {
-    const { xmlDps: _dps, xmlNfse: _nfse, valor, ...rest } = invoice;
-    return { ...rest, valor: Number(valor).toFixed(2) };
+    const { xmlDps: _dps, xmlNfse: _nfse, valor, ...rest } = invoice
+    return { ...rest, valor: Number(valor).toFixed(2) }
   }
 }

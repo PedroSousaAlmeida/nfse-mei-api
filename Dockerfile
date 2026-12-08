@@ -1,4 +1,4 @@
-FROM oven/bun:1
+FROM oven/bun:1.4.5
 ARG GIT_COMMIT
 ENV GIT_COMMIT=$GIT_COMMIT
 ENV NODE_ENV=production

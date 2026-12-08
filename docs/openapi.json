@@ -69,7 +69,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -121,7 +121,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Cria a empresa do usuário (uma vez); inicia o trial de 30 dias",
@@ -156,7 +156,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -198,7 +198,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Empresa do usuário (404 = ainda não cadastrou → onboarding)",
@@ -241,7 +241,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -283,7 +283,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Atualiza dados da empresa (cnpj não muda)",
@@ -342,7 +342,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -394,7 +394,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Envia o certificado A1 (.pfx + senha)",
@@ -496,7 +496,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -538,7 +538,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Extrato de ações da empresa (append-only)",
@@ -583,7 +583,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -635,7 +635,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Cria um tomador salvo",
@@ -717,7 +717,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -759,7 +759,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Lista tomadores (search por nome ou início do documento)",
@@ -803,7 +803,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -845,7 +845,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Detalhe do tomador",
@@ -897,7 +897,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -949,7 +949,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Atualiza um tomador",
@@ -984,7 +984,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1026,7 +1026,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Remove um tomador (notas antigas mantêm a cópia dos dados)",
@@ -1071,7 +1071,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1111,7 +1111,7 @@
             }
           },
           "422": {
-            "description": "Sem certificado / vencido, ou nota rejeitada pelo fisco (details.code, details.reason; nota salva como REJECTED)",
+            "description": "Sem certificado (details.code CERTIFICATE_MISSING), certificado vencido (CERTIFICATE_EXPIRED + details.expiredAt), ou nota rejeitada pelo fisco (details.invoiceId, details.code do fisco, details.reason; nota salva como REJECTED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1143,7 +1143,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Emite uma NFS-e (síncrono). customerId OU tomador*; saveCustomer só com tomador*",
@@ -1260,7 +1260,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1302,7 +1302,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Lista notas (mais recentes primeiro)",
@@ -1337,7 +1337,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1379,7 +1379,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "KPIs do painel: emitido no mês e no ano (só ISSUED), contagem por status, teto anual do MEI",
@@ -1423,7 +1423,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1465,7 +1465,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Detalhe da nota",
@@ -1510,7 +1510,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1552,7 +1552,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "XML da NFS-e (só ISSUED/CANCELLED)",
@@ -1597,7 +1597,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1639,7 +1639,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "DANFSe em PDF (Content-Disposition: inline)",
@@ -1693,7 +1693,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1755,7 +1755,7 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
           }
         ],
         "summary": "Cancela uma nota ISSUED (motivo 15–255 chars)",
@@ -1764,17 +1764,43 @@
         ]
       }
     },
-    "/api/v0/alerts": {
+    "/api/v0/tax-codes/services": {
       "get": {
-        "operationId": "AlertsController_forMine",
-        "parameters": [],
+        "operationId": "TaxCodesController_services",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Palavras da descrição (sem ligar para acento) ou o começo do código, com ou sem pontos. Vazio lista do começo.",
+            "schema": {
+              "example": "desenvolvimento de sistemas",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AlertsResponseModel"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxServiceModel"
+                  }
                 }
               }
             }
@@ -1790,7 +1816,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid Logto token",
+            "description": "Missing or invalid Keycloak access token",
             "content": {
               "application/json": {
                 "schema": {
@@ -1832,7 +1858,273 @@
         },
         "security": [
           {
-            "logto": []
+            "keycloak": []
+          }
+        ],
+        "summary": "Busca na lista de serviços nacional (código de tributação, cTribNac)",
+        "tags": [
+          "tax-codes"
+        ]
+      }
+    },
+    "/api/v0/tax-codes/services/{codigo}": {
+      "get": {
+        "operationId": "TaxCodesController_service",
+        "parameters": [
+          {
+            "name": "codigo",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxServiceDetailModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Código fora da lista oficial (details.code TAX_CODE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Um código de tributação e as NBS sugeridas para ele",
+        "tags": [
+          "tax-codes"
+        ]
+      }
+    },
+    "/api/v0/tax-codes/nbs": {
+      "get": {
+        "operationId": "TaxCodesController_nbs",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Palavras da descrição (sem ligar para acento) ou o começo do código, com ou sem pontos. Vazio lista do começo.",
+            "schema": {
+              "example": "desenvolvimento de sistemas",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NbsModel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Busca na NBS v2.0 (cNBS, 9 dígitos)",
+        "tags": [
+          "tax-codes"
+        ]
+      }
+    },
+    "/api/v0/alerts": {
+      "get": {
+        "operationId": "AlertsController_forMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
           }
         ],
         "summary": "Avisos do dashboard, ordenados por severidade",
@@ -1840,12 +2132,433 @@
           "alerts"
         ]
       }
+    },
+    "/api/v0/lookup/cnpj": {
+      "get": {
+        "operationId": "LookupController_cnpj",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "description": "CNPJ numérico ou alfanumérico, com ou sem máscara; o dígito verificador é conferido",
+            "schema": {
+              "example": "11222333000181",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CnpjLookupResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Dados públicos de um CNPJ, para preencher o onboarding ou o tomador",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/api/v0/lookup/cep": {
+      "get": {
+        "operationId": "LookupController_cep",
+        "parameters": [
+          {
+            "name": "cep",
+            "required": true,
+            "in": "query",
+            "description": "CEP, com ou sem máscara",
+            "schema": {
+              "example": "01310100",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CepLookupResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Endereço e código IBGE da cidade a partir do CEP",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/api/v0/lookup/municipios": {
+      "get": {
+        "operationId": "LookupController_municipios",
+        "parameters": [
+          {
+            "name": "uf",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "SP",
+              "type": "string",
+              "enum": [
+                "AC",
+                "AL",
+                "AM",
+                "AP",
+                "BA",
+                "CE",
+                "DF",
+                "ES",
+                "GO",
+                "MA",
+                "MG",
+                "MS",
+                "MT",
+                "PA",
+                "PB",
+                "PE",
+                "PI",
+                "PR",
+                "RJ",
+                "RN",
+                "RO",
+                "RR",
+                "RS",
+                "SC",
+                "SE",
+                "SP",
+                "TO"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MunicipiosResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Municípios da UF com o código IBGE (7 dígitos)",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/api/v0/lookup/feriados": {
+      "get": {
+        "operationId": "LookupController_feriados",
+        "parameters": [
+          {
+            "name": "ano",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 1900,
+              "maximum": 2199,
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeriadosResponseModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (details lists the field messages)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Keycloak access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Trial expired (only on routes not allowed after expiry)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Company not registered yet, or resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BrasilAPI fora do ar ou lenta: o front deve liberar o preenchimento manual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "keycloak": []
+          }
+        ],
+        "summary": "Feriados nacionais do ano (para calendário e vencimentos)",
+        "tags": [
+          "lookup"
+        ]
+      }
     }
   },
   "info": {
     "title": "MATHEO NFS-e API",
-    "description": "Emissor de NFS-e para MEI. Todas as rotas exigem Bearer token do Logto (audience https://api.matheo.local), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
-    "version": "0.4.0",
+    "description": "Emissor de NFS-e para MEI. Todas as rotas exigem o access token do Keycloak (Bearer, audience matheo-api), exceto /health e esta documentação. Erros seguem { statusCode, message, details?, requestId }. Ver docs/frontend/api-brief.md para fluxos e estados.",
+    "version": "0.8.0",
     "contact": {}
   },
   "tags": [
@@ -1870,6 +2583,10 @@
       "description": "Avisos para o dashboard"
     },
     {
+      "name": "lookup",
+      "description": "Consultas públicas (BrasilAPI) para preencher formulários"
+    },
+    {
       "name": "audit",
       "description": "Extrato de ações da empresa"
     }
@@ -1877,10 +2594,11 @@
   "servers": [],
   "components": {
     "securitySchemes": {
-      "logto": {
+      "keycloak": {
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "type": "http"
+        "type": "http",
+        "description": "Access token do Keycloak (realm da instância). Em dev: realm matheo-dev, client matheo-frontend (PKCE)."
       }
     },
     "schemas": {
@@ -2066,7 +2784,7 @@
           "cnpj": {
             "type": "string",
             "example": "11222333000181",
-            "description": "CNPJ da empresa, 14 dígitos, com dígito verificador válido"
+            "description": "CNPJ da empresa, 14 caracteres sem máscara, numérico ou alfanumérico (IN RFB 2.229/2024); devolvido em maiúsculas"
           },
           "razaoSocial": {
             "type": "string",
@@ -2192,7 +2910,9 @@
           "inscricaoMunicipal": {
             "type": "string",
             "example": "123456",
-            "maxLength": 20
+            "maxLength": 20,
+            "nullable": true,
+            "description": "`null` limpa o campo"
           },
           "codigoMunicipio": {
             "type": "string",
@@ -2201,12 +2921,15 @@
           },
           "email": {
             "type": "string",
-            "example": "contato@exemplo.com"
+            "example": "contato@exemplo.com",
+            "nullable": true,
+            "description": "`null` limpa o campo"
           },
           "telefone": {
             "type": "string",
             "example": "11999999999",
-            "description": "10 ou 11 dígitos"
+            "description": "10 ou 11 dígitos. `null` limpa o campo",
+            "nullable": true
           }
         }
       },
@@ -2302,7 +3025,7 @@
           "documento": {
             "type": "string",
             "example": "11444777000161",
-            "description": "CPF (11) ou CNPJ (14), só dígitos, com dígito verificador válido"
+            "description": "CPF (11 dígitos) ou CNPJ (14 caracteres, numérico ou alfanumérico), sem máscara, com dígito verificador válido; devolvido em maiúsculas"
           },
           "nome": {
             "type": "string",
@@ -2334,7 +3057,7 @@
           "documento": {
             "type": "string",
             "example": "11444777000161",
-            "description": "CPF (11) or CNPJ (14), digits only"
+            "description": "CPF (11 digits) or CNPJ (14 characters, numeric or alphanumeric), uppercase, no mask"
           },
           "nome": {
             "type": "string",
@@ -2382,11 +3105,15 @@
           },
           "email": {
             "type": "string",
-            "example": "fin@cliente.com"
+            "example": "fin@cliente.com",
+            "nullable": true,
+            "description": "`null` limpa o campo"
           },
           "telefone": {
             "type": "string",
-            "example": "11999999999"
+            "example": "11999999999",
+            "nullable": true,
+            "description": "10 ou 11 dígitos. `null` limpa o campo"
           }
         }
       },
@@ -2431,6 +3158,11 @@
             "type": "string",
             "example": "01.01.01",
             "description": "Código nacional de tributação (NN.NN.NN)"
+          },
+          "codigoNbs": {
+            "type": "string",
+            "example": "1.1502.10.00",
+            "description": "NBS (cNBS), com ou sem máscara. Opcional; precisa existir na NBS v2.0. As sugestões para o código de tributação vêm de GET /tax-codes/services/{codigo}."
           }
         },
         "required": [
@@ -2499,11 +3231,17 @@
             "type": "string",
             "example": "01.01.01"
           },
+          "codigoNbs": {
+            "type": "string",
+            "nullable": true,
+            "example": "1.1502.10.00",
+            "description": "NBS (cNBS) informada na emissão"
+          },
           "chaveAcesso": {
             "type": "string",
             "nullable": true,
             "example": "35503082...",
-            "description": "50-digit access key once ISSUED"
+            "description": "50-character access key (0-9/A-Z; letters when the issuer has an alphanumeric CNPJ) once ISSUED"
           },
           "numeroNfse": {
             "type": "string",
@@ -2546,6 +3284,7 @@
           "descricao",
           "valor",
           "codigoTributacao",
+          "codigoNbs",
           "chaveAcesso",
           "numeroNfse",
           "rejectionReason",
@@ -2657,6 +3396,82 @@
           "motivo"
         ]
       },
+      "TaxServiceModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "01.01.01",
+            "description": "cTribNac (NN.NN.NN)"
+          },
+          "descricao": {
+            "type": "string",
+            "example": "Análise e desenvolvimento de sistemas."
+          },
+          "grupo": {
+            "type": "string",
+            "nullable": true,
+            "example": "Serviços de Informática e congêneres.",
+            "description": "Item da LC 116 a que o serviço pertence"
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao",
+          "grupo"
+        ]
+      },
+      "NbsModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "1.1502.10.00",
+            "description": "cNBS (N.NNNN.NN.NN)"
+          },
+          "descricao": {
+            "type": "string",
+            "example": "Serviços de projeto, desenvolvimento e instalação de aplicativos e programas não personalizados (não customizados)"
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao"
+        ]
+      },
+      "TaxServiceDetailModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "01.01.01",
+            "description": "cTribNac (NN.NN.NN)"
+          },
+          "descricao": {
+            "type": "string",
+            "example": "Análise e desenvolvimento de sistemas."
+          },
+          "grupo": {
+            "type": "string",
+            "nullable": true,
+            "example": "Serviços de Informática e congêneres.",
+            "description": "Item da LC 116 a que o serviço pertence"
+          },
+          "nbsSugeridas": {
+            "description": "NBS sugeridas pelo Anexo VIII para o subitem. Só sugestão: a emissão aceita qualquer NBS da tabela oficial.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NbsModel"
+            }
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao",
+          "grupo",
+          "nbsSugeridas"
+        ]
+      },
       "AlertModel": {
         "type": "object",
         "properties": {
@@ -2668,7 +3483,9 @@
               "CERTIFICATE_EXPIRING",
               "TRIAL_EXPIRED",
               "TRIAL_ENDING",
-              "INVOICES_PENDING"
+              "INVOICES_PENDING",
+              "DAS_DUE_SOON",
+              "DAS_DUE_TODAY"
             ]
           },
           "severity": {
@@ -2711,6 +3528,329 @@
         },
         "required": [
           "alerts"
+        ]
+      },
+      "RegimeModel": {
+        "type": "object",
+        "properties": {
+          "optante": {
+            "type": "boolean"
+          },
+          "dataOpcao": {
+            "type": "string",
+            "nullable": true,
+            "example": "2021-03-10"
+          },
+          "dataExclusao": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "optante",
+          "dataOpcao",
+          "dataExclusao"
+        ]
+      },
+      "EnderecoModel": {
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": "string",
+            "nullable": true,
+            "example": "01310100"
+          },
+          "logradouro": {
+            "type": "string",
+            "nullable": true,
+            "example": "AVENIDA PAULISTA"
+          },
+          "numero": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000"
+          },
+          "complemento": {
+            "type": "string",
+            "nullable": true,
+            "example": "SALA 1"
+          },
+          "bairro": {
+            "type": "string",
+            "nullable": true,
+            "example": "BELA VISTA"
+          }
+        },
+        "required": [
+          "cep",
+          "logradouro",
+          "numero",
+          "complemento",
+          "bairro"
+        ]
+      },
+      "CnaeModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "6201501"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao"
+        ]
+      },
+      "LookupAlertModel": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "CNPJ_INACTIVE",
+              "CNPJ_EXCLUDED_FROM_MEI",
+              "CNPJ_NOT_MEI",
+              "CNPJ_MUNICIPALITY_UNKNOWN"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "example": "A Receita Federal não mostra este CNPJ como MEI."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "situacaoCadastral": "BAIXADA"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ]
+      },
+      "CnpjLookupResponseModel": {
+        "type": "object",
+        "properties": {
+          "cnpj": {
+            "type": "string",
+            "example": "11222333000181"
+          },
+          "razaoSocial": {
+            "type": "string",
+            "example": "JOAO DA SILVA 12345678909"
+          },
+          "nomeFantasia": {
+            "type": "string",
+            "nullable": true
+          },
+          "situacaoCadastral": {
+            "type": "string",
+            "nullable": true,
+            "example": "ATIVA"
+          },
+          "mei": {
+            "$ref": "#/components/schemas/RegimeModel"
+          },
+          "simples": {
+            "$ref": "#/components/schemas/RegimeModel"
+          },
+          "codigoMunicipio": {
+            "type": "string",
+            "nullable": true,
+            "example": "3550308",
+            "description": "Código IBGE (7 dígitos): o mesmo do codigoMunicipio da empresa"
+          },
+          "municipio": {
+            "type": "string",
+            "nullable": true,
+            "example": "SAO PAULO"
+          },
+          "uf": {
+            "type": "string",
+            "nullable": true,
+            "example": "SP"
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/EnderecoModel"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "telefone": {
+            "type": "string",
+            "nullable": true,
+            "description": "10 ou 11 dígitos, pronto para o campo telefone"
+          },
+          "cnaePrincipal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CnaeModel"
+              }
+            ]
+          },
+          "naturezaJuridica": {
+            "type": "string",
+            "nullable": true
+          },
+          "alertas": {
+            "description": "Avisos para mostrar ao usuário. Nunca bloqueiam: a base pública pode estar defasada.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupAlertModel"
+            }
+          }
+        },
+        "required": [
+          "cnpj",
+          "razaoSocial",
+          "nomeFantasia",
+          "situacaoCadastral",
+          "mei",
+          "simples",
+          "codigoMunicipio",
+          "municipio",
+          "uf",
+          "endereco",
+          "email",
+          "telefone",
+          "cnaePrincipal",
+          "naturezaJuridica",
+          "alertas"
+        ]
+      },
+      "CepLookupResponseModel": {
+        "type": "object",
+        "properties": {
+          "cep": {
+            "type": "string",
+            "example": "01310100"
+          },
+          "uf": {
+            "type": "string",
+            "example": "SP"
+          },
+          "cidade": {
+            "type": "string",
+            "example": "São Paulo"
+          },
+          "bairro": {
+            "type": "string",
+            "nullable": true
+          },
+          "logradouro": {
+            "type": "string",
+            "nullable": true
+          },
+          "codigoMunicipio": {
+            "type": "string",
+            "nullable": true,
+            "example": "3550308"
+          }
+        },
+        "required": [
+          "cep",
+          "uf",
+          "cidade",
+          "bairro",
+          "logradouro",
+          "codigoMunicipio"
+        ]
+      },
+      "MunicipioModel": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "3550308"
+          },
+          "nome": {
+            "type": "string",
+            "example": "SAO PAULO"
+          }
+        },
+        "required": [
+          "codigo",
+          "nome"
+        ]
+      },
+      "MunicipiosResponseModel": {
+        "type": "object",
+        "properties": {
+          "uf": {
+            "type": "string",
+            "example": "SP"
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MunicipioModel"
+            }
+          }
+        },
+        "required": [
+          "uf",
+          "municipios"
+        ]
+      },
+      "FeriadoModel": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "example": "2026-11-20"
+          },
+          "nome": {
+            "type": "string",
+            "example": "Dia da consciência negra"
+          },
+          "tipo": {
+            "type": "string",
+            "example": "national"
+          }
+        },
+        "required": [
+          "data",
+          "nome",
+          "tipo"
+        ]
+      },
+      "FeriadosResponseModel": {
+        "type": "object",
+        "properties": {
+          "ano": {
+            "type": "number",
+            "example": 2026
+          },
+          "feriados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeriadoModel"
+            }
+          }
+        },
+        "required": [
+          "ano",
+          "feriados"
         ]
       }
     }

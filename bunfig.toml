@@ -1,2 +1,20 @@
 [test]
 root = "test"
+coverageSkipTestFiles = true
+# Gate do vault (07-Padroes-de-Codigo/Testes.md): mínimo de 80% bloqueando o merge.
+# O bun mede linhas e funções (não mede branches/statements).
+coverageThreshold = { lines = 0.8, functions = 0.8 }
+# Fora da conta, como manda a nota: wiring (*.module.ts, app.setup.ts, main.ts),
+# controllers finos, DTOs, decorators de metadata, o PrismaService (coberto pelo e2e)
+# e o client gerado pelo Prisma (generated/).
+coveragePathIgnorePatterns = [
+  "**/*.module.ts",
+  "**/*.controller.ts",
+  "**/*.decorator.ts",
+  "**/dto/**",
+  "src/main.ts",
+  "src/app.setup.ts",
+  "src/prisma/prisma.service.ts",
+  "test/**",
+  "generated/**",
+]

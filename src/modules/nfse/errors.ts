@@ -1,7 +1,7 @@
 export class InvalidCertificateError extends Error {
   constructor(message = 'Invalid certificate file or password') {
-    super(message);
-    this.name = 'InvalidCertificateError';
+    super(message)
+    this.name = 'InvalidCertificateError'
   }
 }
 
@@ -9,17 +9,17 @@ export class InvalidCertificateError extends Error {
 export class NfseRejectedError extends Error {
   constructor(
     public readonly code: string,
-    message: string,
+    message: string
   ) {
-    super(message);
-    this.name = 'NfseRejectedError';
+    super(message)
+    this.name = 'NfseRejectedError'
   }
 }
 
 /** Network error, timeout or 5xx from the national API. */
 export class NfseUnavailableError extends Error {
   constructor(message = 'National NFS-e API unavailable') {
-    super(message);
-    this.name = 'NfseUnavailableError';
+    super(message)
+    this.name = 'NfseUnavailableError'
   }
 }

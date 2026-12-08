@@ -1,5 +1,5 @@
-import { Module } from '@nestjs/common';
-import { jwksProvider } from './jwks.provider';
+import { Module } from '@nestjs/common'
+import { jwksProvider } from './jwks.provider'
 
 @Module({
   providers: [jwksProvider],
